@@ -39,6 +39,7 @@ public class MainVerticle extends AbstractVerticle {
 
         startPromise.complete();
 
+
     }
 
     private void setupJDBCPool() {
