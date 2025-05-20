@@ -1,5 +1,6 @@
 package com.example.mqtt;
 
+import io.github.cdimascio.dotenv.Dotenv;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -10,18 +11,20 @@ import io.vertx.mqtt.MqttClientOptions;
 public class MqttVerticle extends AbstractVerticle {
 
     private static final Logger logger = LoggerFactory.getLogger(MqttVerticle.class);
+    Dotenv dotenv = Dotenv.load();
 
     @Override
     public void start() {
 
         MqttClientOptions options = new MqttClientOptions()
                 .setAutoKeepAlive(true)
-                .setUsername(System.getenv("MQTT_USERNAME") != null ? System.getenv("MQTT_USERNAME") : "your_mqtt_username")
-                .setPassword(System.getenv("MQTT_PASSWORD") != null ? System.getenv("MQTT_PASSWORD") : "your_mqtt_password");
+                .setUsername(dotenv.get("MQTT_USERNAME") != null ? dotenv.get("MQTT_USERNAME") : "your_mqtt_username")
+                .setPassword(dotenv.get("MQTT_PASSWORD") != null ? dotenv.get("MQTT_PASSWORD") : "your_mqtt_password");
 
         MqttClient mqttClient = MqttClient.create(vertx, options);
 
-        mqttClient.connect(1883, "mosquitto", ar -> {
+        String mqttHost = dotenv.get("MQTT_HOST") != null ? dotenv.get("MQTT_HOST") : "mosquitto";
+        mqttClient.connect(1883, mqttHost, ar -> {
             if (ar.succeeded()) {
                 logger.info("Connected to MQTT broker successfully!");
 

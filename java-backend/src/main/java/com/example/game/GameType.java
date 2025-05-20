@@ -9,7 +9,7 @@ public enum GameType {
         return switch (type.toUpperCase()) {
             case "SOLO" -> SOLO;
             case "MULTIPLAYER" -> MULTIPLAYER;
-            default -> throw new IllegalArgumentException("Unknown game type: " + type);
+            default -> null;
         };
     }
 }

@@ -1,7 +1,9 @@
 package com.example.mqtt;
 
 import java.util.Map;
+import java.util.stream.Collectors;
 
+import io.vertx.core.json.JsonObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,6 +28,13 @@ public class MqttController {
 
     /* EVENTS empfangen und verarbeiten */
     public void registerEventBusConsumers() {
+
+        // Game
+        this.eventBus.consumer("game.created", msg -> {
+            logger.info("Message received via EventBus: 'game.created'");
+            mqttService.publishGameCreated((JsonObject) msg.body());
+        });
+
         this.eventBus.consumer("game.start", msg -> {
             logger.info("Message received via EventBus: 'game.start'");
             mqttService.publishGameStart();
@@ -36,6 +45,7 @@ public class MqttController {
             mqttService.publishGameStop();
         });
 
+        // Objects
         this.eventBus.consumer("object.created", msg -> {
             logger.info("Message received via EventBus: 'object.created'");
             mqttService.publishObjectCreated(msg.body().toString());
@@ -44,6 +54,7 @@ public class MqttController {
             logger.info("Message received via EventBus: 'mqtt.message'");
             mqttService.publishDemoMessage(msg.body().toString());
         });
+
     }
 
     public void registerMqttConsumers() {

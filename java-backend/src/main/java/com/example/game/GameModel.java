@@ -13,6 +13,7 @@ public class GameModel {
 
     private String id;
     private String hostId;
+    private int inviteCode;
     private GameType type;
     private GameStatus status;
     private LocalDateTime createdAt;

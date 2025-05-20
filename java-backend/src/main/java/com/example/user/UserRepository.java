@@ -1,4 +1,43 @@
 package com.example.user;
 
+import com.example.database.DatabaseClient;
+import io.vertx.core.AsyncResult;
+import io.vertx.core.Future;
+import io.vertx.core.Handler;
+import io.vertx.core.json.JsonObject;
+import io.vertx.jdbcclient.JDBCPool;
+import io.vertx.sqlclient.Tuple;
+
+import java.util.NoSuchElementException;
+
 public class UserRepository {
+
+    // Database connection pool
+    private final JDBCPool jdbcPool;
+
+    public UserRepository() {
+        this.jdbcPool = DatabaseClient.getInstance();
+    }
+
+    public void getUserById(String userId, Handler<AsyncResult<JsonObject>> resultHandler) {
+        // Prepare the SQL statement
+        String sql = "SELECT id,username,email FROM users WHERE id = ?";
+
+        // Execute select query
+        jdbcPool.preparedQuery(sql)
+                .execute(Tuple.of(userId), ar -> {
+                    if (ar.succeeded()) {
+                        // Check if the result set is empty
+                        if (ar.result().size() == 0) {
+                            resultHandler.handle(Future.failedFuture(new NoSuchElementException("User not found with id: " + userId)));
+                            return;
+                        }
+                        JsonObject user = ar.result().iterator().next().toJson();
+                        resultHandler.handle(Future.succeededFuture(user));
+
+                    } else {
+                         resultHandler.handle(Future.failedFuture(ar.cause()));
+                    }
+                });
+    }
 }

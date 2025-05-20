@@ -1,4 +1,20 @@
 package com.example.user;
 
+import io.vertx.core.AsyncResult;
+import io.vertx.core.Handler;
+import io.vertx.core.json.JsonObject;
+
 public class UserService {
+
+    private final UserRepository userRepository;
+
+    public UserService() {
+        this.userRepository = new UserRepository();
+    }
+
+    public void getUserById(String userId, Handler<AsyncResult<JsonObject>> resultHandler) {
+        // Delegate user retrieval to repository
+        userRepository.getUserById(userId, resultHandler);
+
+    }
 }

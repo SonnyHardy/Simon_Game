@@ -1,11 +1,14 @@
 package com.example.mqtt;
 
+import io.vertx.core.buffer.Buffer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import io.netty.handler.codec.mqtt.MqttQoS;
 import io.vertx.core.json.JsonObject;
 import io.vertx.mqtt.MqttClient;
+
+import java.util.Map;
 
 public class MqttService {
 
@@ -15,6 +18,12 @@ public class MqttService {
 
     public MqttService(MqttClient mqttClient) {
         this.mqttClient = mqttClient;
+    }
+
+
+    public void publishGameCreated(JsonObject gameData) {
+        mqttClient.publish("simon/game/created", gameData.toBuffer(), MqttQoS.AT_MOST_ONCE, false, false);
+        logger.info("📡 MQTT published game created: {}", gameData.getString("gameId"));
     }
 
     public void publishGameStart() {
@@ -40,4 +49,5 @@ public class MqttService {
         mqttClient.publish("demo/message", data.toBuffer(), MqttQoS.AT_MOST_ONCE, false, false);
         logger.info("📡 MQTT published demo message: {}", data);
     }
+
 }
