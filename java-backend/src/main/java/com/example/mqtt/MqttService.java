@@ -22,8 +22,15 @@ public class MqttService {
 
 
     public void publishGameCreated(JsonObject gameData) {
-        mqttClient.publish("simon/game/created", gameData.toBuffer(), MqttQoS.AT_MOST_ONCE, false, false);
-        logger.info("📡 MQTT published game created: {}", gameData.getString("gameId"));
+        String gameId = gameData.getString("gameId");
+        mqttClient.publish("simon/game/" + gameId +  "/created", gameData.toBuffer(), MqttQoS.AT_MOST_ONCE, false, false);
+        logger.info("📡 MQTT published game created: {}", gameId);
+    }
+
+    public void publishGameJoin(JsonObject body) {
+        String gameId = body.getString("gameId");
+        mqttClient.publish("simon/game/" + gameId + "/join", body.toBuffer(), MqttQoS.AT_MOST_ONCE, false, false);
+        logger.info("📡 MQTT published player {} joined the game: {}", body.getString("username"), gameId);
     }
 
     public void publishGameStart() {

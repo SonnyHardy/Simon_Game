@@ -3,6 +3,7 @@ package com.example;
 import java.util.List;
 
 import com.example.game.GameController;
+import com.example.gamePlayer.GamePlayerController;
 import com.example.user.UserController;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.slf4j.Logger;
@@ -64,7 +65,8 @@ public class MainVerticle extends AbstractVerticle {
 
                 // Add other controllers here
                 new GameController(vertx),
-                new UserController(vertx)
+                new UserController(vertx),
+                new GamePlayerController(vertx)
         );
 
         controllers.forEach(it -> it.registerRoutes(httpVerticle.router));

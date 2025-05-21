@@ -61,9 +61,10 @@ public class GameController implements HttpController {
                 log.info("Event published: game.created with ID: {}", response.getString("gameId"));
 
             } else {
-                if (res.cause() instanceof NoSuchElementException) ctx.response().setStatusCode(404).end("User not found with id: " + gameRequest.hostId());
+                if (res.cause() instanceof NoSuchElementException) ctx.response().setStatusCode(404).end(res.cause().getMessage());
+                else if (res.cause() instanceof IllegalArgumentException) ctx.response().setStatusCode(400).end(res.cause().getMessage());
+                else if (res.cause() instanceof RuntimeException) ctx.response().setStatusCode(409).end(res.cause().getMessage());
                 ctx.response().setStatusCode(500).end("Failed to create game: " + res.cause());
-                log.error("Failed to create game in database: {}", String.valueOf(res.cause()));
             }
         });
 

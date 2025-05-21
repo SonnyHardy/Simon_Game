@@ -35,6 +35,11 @@ public class MqttController {
             mqttService.publishGameCreated((JsonObject) msg.body());
         });
 
+        this.eventBus.consumer("game.join", msg -> {
+            logger.info("Message received via EventBus: 'game.join'");
+            mqttService.publishGameJoin((JsonObject) msg.body());
+        });
+
         this.eventBus.consumer("game.start", msg -> {
             logger.info("Message received via EventBus: 'game.start'");
             mqttService.publishGameStart();
