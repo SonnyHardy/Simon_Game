@@ -1,0 +1,21 @@
+openapi: 3.0.0
+info:
+  title: Simon Game API
+  version: 1.0.0
+  description: API for the Simon Game
+servers:
+  - url: http://localhost:8080/api
+    description: Local server
+
+paths:
+  /hello:
+    get:
+      summary: Dire bonjour
+      responses:
+        '200':
+          description: Un message de salutation
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Bonjour le monde !
