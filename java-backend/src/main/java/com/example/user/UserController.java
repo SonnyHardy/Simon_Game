@@ -10,13 +10,12 @@ import io.vertx.ext.web.RoutingContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.NoSuchElementException;
-
 public class UserController implements HttpController {
 
     private static final Logger log = LoggerFactory.getLogger(UserController.class);
     private final UserService userService;
     private final EventBus eventBus;
+    private final ErrorHandler errorHandler = new ErrorHandler();
 
     public UserController(Vertx vertx) {
         this.eventBus = vertx.eventBus();
@@ -31,9 +30,9 @@ public class UserController implements HttpController {
     private void handleGetUserById(RoutingContext ctx) {
         String userId = ctx.pathParam("id");
         if (userId == null) {
-            ctx.response()
-                    .setStatusCode(400)
-                    .end(new JsonObject().put("errorMsg", "Missing required field: userId").encodePrettily());
+
+            // If userId is null, return a 400 error
+            errorHandler.handleError(400, ctx, "Missing required field: userId");
             return;
         }
 
@@ -44,8 +43,8 @@ public class UserController implements HttpController {
                 log.info("User retrieved successfully with ID: {}", response.getString("id"));
 
             } else {
-                ErrorHandler errorHandler = new ErrorHandler();
                 log.error("Error retrieving user with Id: {}", userId, res.cause());
+                // Handle the error using the ErrorHandler
                 errorHandler.handleError(res, ctx);
 
             }

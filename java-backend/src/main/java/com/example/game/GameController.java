@@ -9,13 +9,12 @@ import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.NoSuchElementException;
-
 @Slf4j
 public class GameController implements HttpController {
 
     private final GameService gameService;
     private final EventBus eventBus;
+    private final ErrorHandler errorHandler = new ErrorHandler();
 
     public GameController(Vertx vertx) {
         this.eventBus = vertx.eventBus();
@@ -33,15 +32,15 @@ public class GameController implements HttpController {
         String type = ctx.body().asJsonObject().getString("type");
         String hostId = ctx.body().asJsonObject().getString("hostId");
         if (hostId == null || type == null) {
-            ctx.response()
-                    .setStatusCode(400)
-                    .end(new JsonObject().put("errorMsg", "Missing required fields: hostId or type").encodePrettily());
+
+            // If hostId or type is null, return a 400 error
+            errorHandler.handleError(400, ctx, "Missing required fields: hostId or type");
             return;
         }
         if (GameType.stringToType(type) == null) {
-            ctx.response()
-                    .setStatusCode(400)
-                    .end(new JsonObject().put("errorMsg", "Invalid game type").encodePrettily());
+
+            // If type is not valid, return a 400 error
+            errorHandler.handleError(400, ctx, "Invalid game type");
             return;
         }
 
@@ -62,8 +61,8 @@ public class GameController implements HttpController {
                 log.info("Event published: game.created with ID: {}", response.getString("gameId"));
 
             } else {
-                ErrorHandler errorHandler = new ErrorHandler();
                 log.error("Error creating game: {}", res.cause().getMessage());
+                // Handle the error using the ErrorHandler
                 errorHandler.handleError(res, ctx);
             }
         });

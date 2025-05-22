@@ -4,18 +4,16 @@ import com.example.http.ErrorHandler;
 import com.example.http.HttpController;
 import io.vertx.core.Vertx;
 import io.vertx.core.eventbus.EventBus;
-import io.vertx.core.json.JsonObject;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import lombok.extern.slf4j.Slf4j;
-
-import java.util.NoSuchElementException;
 
 @Slf4j
 public class GamePlayerController implements HttpController {
 
     private final GamePlayerService gamePlayerService;
     private final EventBus eventBus;
+    private final ErrorHandler errorHandler = new ErrorHandler();
 
     public GamePlayerController(Vertx vertx) {
         this.eventBus = vertx.eventBus();
@@ -34,18 +32,21 @@ public class GamePlayerController implements HttpController {
         String inviteCode = ctx.body().asJsonObject().getString("inviteCode");
 
         if (userId == null || inviteCode == null) {
-            ctx.response()
-                    .setStatusCode(400)
-                    .end(new JsonObject().put("errorMsg", "Missing required fields: userId or inviteCode").encodePrettily());
+
+            // If userId or inviteCode is null, return a 400 error
+            errorHandler.handleError(400, ctx, "Missing required fields: userId or inviteCode");
+            return;
         }
 
-        if (inviteCode != null && !inviteCode.matches("^[0-9]{6}$")) {
-            ctx.response()
-                    .setStatusCode(400)
-                    .end(new JsonObject().put("errorMsg", "Invalid invite code").encodePrettily());
+        // Validate the inviteCode format (number with 6 digits)
+        if (!inviteCode.matches("^[0-9]{6}$")) {
+
+            // If inviteCode is not valid, return a 400 error
+            errorHandler.handleError(400, ctx, "Invalid invite code");
+            return;
         }
 
-        int inviteCodeInt = inviteCode != null ? Integer.parseInt(inviteCode) : 0;
+        int inviteCodeInt = Integer.parseInt(inviteCode);
 
         gamePlayerService.joinGame(userId, inviteCodeInt, res -> {
             if (res.succeeded()) {
@@ -56,8 +57,8 @@ public class GamePlayerController implements HttpController {
                 eventBus.publish("game.join", res.result());
 
             } else {
-                ErrorHandler errorHandler = new ErrorHandler();
                 log.error("Error joining game with invite code: {}", inviteCode, res.cause());
+                // Handle the error using the ErrorHandler
                 errorHandler.handleError(res, ctx);
             }
         });
