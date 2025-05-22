@@ -22,6 +22,7 @@ public class GameRepository {
         this.jdbcPool = DatabaseClient.getInstance();
     }
 
+    // Method to create a new game
     public void createGame(GameRequest gameRequest, Handler<AsyncResult<JsonObject>> resultHandler) {
         JsonObject response = new JsonObject();
 
@@ -63,6 +64,8 @@ public class GameRepository {
                 });
     }
 
+
+    // Method to get a game by its ID
     public void getGameById(String gameId, Handler<AsyncResult<JsonObject>> resultHandler) {
         String sql = "SELECT id, host_id, invite_code, type, status FROM games WHERE id = ?";
 
@@ -74,6 +77,25 @@ public class GameRepository {
                             resultHandler.handle(Future.succeededFuture(game));
                         } else {
                             resultHandler.handle(Future.failedFuture(new NoSuchElementException("Game not found with id: " + gameId)));
+                        }
+                    } else {
+                        resultHandler.handle(Future.failedFuture(ar.cause()));
+                    }
+                });
+    }
+
+    // Method to get a game by its invite code
+    public void getGameByInviteCode(int inviteCode, Handler<AsyncResult<JsonObject>> resultHandler) {
+        String sql = "SELECT id, host_id, invite_code, type, status FROM games WHERE invite_code = ?";
+
+        jdbcPool.preparedQuery(sql)
+                .execute(Tuple.of(inviteCode), ar -> {
+                    if (ar.succeeded()) {
+                        if (ar.result().size() > 0) {
+                            JsonObject game = ar.result().iterator().next().toJson();
+                            resultHandler.handle(Future.succeededFuture(game));
+                        } else {
+                            resultHandler.handle(Future.failedFuture(new NoSuchElementException("No game found with invite code: " + inviteCode)));
                         }
                     } else {
                         resultHandler.handle(Future.failedFuture(ar.cause()));

@@ -14,7 +14,7 @@ Content-Type: application/json
 
 
 ###
-POST localhost:8080/api/games/97745cd5-5160-4035-9391-19381a3e96e7
+POST localhost:8080/api/games/join
 Content-Type: application/json
 
 {

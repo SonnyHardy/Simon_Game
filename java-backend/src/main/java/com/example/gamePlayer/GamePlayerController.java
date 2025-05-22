@@ -22,17 +22,16 @@ public class GamePlayerController implements HttpController {
 
     @Override
     public void registerRoutes(Router router) {
-        router.post("/api/games/:gameId").handler(this::handleJoinGame);
+        router.post("/api/games/join").handler(this::handleJoinGame);
     }
 
     public void handleJoinGame(RoutingContext ctx) {
-        // We need to get the gameId from the path
-        String gameId = ctx.pathParam("gameId");
+
         // We need to get the userId and inviteCode from the body
         String userId = ctx.body().asJsonObject().getString("userId");
         String inviteCode = ctx.body().asJsonObject().getString("inviteCode");
 
-        if (gameId == null || userId == null || inviteCode == null) {
+        if (userId == null || inviteCode == null) {
             ctx.response()
                     .setStatusCode(400)
                     .end("Missing required fields: gameId, userId or inviteCode");
@@ -46,10 +45,10 @@ public class GamePlayerController implements HttpController {
 
         int inviteCodeInt = inviteCode != null ? Integer.parseInt(inviteCode) : 0;
 
-        gamePlayerService.joinGame(gameId, userId, inviteCodeInt, res -> {
+        gamePlayerService.joinGame(userId, inviteCodeInt, res -> {
             if (res.succeeded()) {
                 ctx.response().setStatusCode(200).end(res.result().encodePrettily());
-                log.debug("Player {} joined game {}", userId, gameId);
+                log.debug("Player {} joined game {}", userId, res.result().getString("gameId"));
 
                 // Publish the joined object to the event bus
                 eventBus.publish("game.join", res.result());

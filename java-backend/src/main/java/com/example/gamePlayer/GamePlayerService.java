@@ -24,9 +24,9 @@ public class GamePlayerService {
         this.userRepository = new UserRepository();
     }
 
-    public void joinGame(String gameId, String userId, int inviteCodeInt, Handler<AsyncResult<JsonObject>> resultHandler) {
+    public void joinGame(String userId, int inviteCodeInt, Handler<AsyncResult<JsonObject>> resultHandler) {
 
-        Future<JsonObject> gameFuture = Future.future(promise -> gameRepository.getGameById(gameId, promise));
+        Future<JsonObject> gameFuture = Future.future(promise -> gameRepository.getGameByInviteCode(inviteCodeInt, promise));
         Future<JsonObject> userFuture = Future.future(promise -> userRepository.getUserById(userId, promise));
 
         CompositeFuture.all(gameFuture, userFuture)
@@ -35,20 +35,22 @@ public class GamePlayerService {
                     JsonObject user = composite.resultAt(1);
 
                     if (game == null) {
-                        return Future.failedFuture(new NoSuchElementException("Game not found with id: " + gameId));
+                        return Future.failedFuture(new NoSuchElementException(gameFuture.cause().getMessage()));
                     }
 
                     if (user == null) {
                         return Future.failedFuture(new NoSuchElementException("User not found with id: " + userId));
                     }
 
+                    if (!game.getString("status").equals("PENDING")) {
+                        return Future.failedFuture(new RuntimeException("Game is already in progress or finished"));
+                    }
+
                     log.info("Game found: {}", game.encodePrettily());
                     log.info("User found: {}", user.encodePrettily());
 
-                    if (game.getInteger("invite_code") != null && game.getInteger("invite_code") != inviteCodeInt) {
-                        return Future.<JsonObject>failedFuture(new IllegalArgumentException("Invalid invite code: " + inviteCodeInt));
-                    }
-
+                    String gameId = game.getString("id");
+                    log.info("Game Id: {}", gameId);
                     String username = user.getString("username");
                     log.info("Username: {}", username);
 
@@ -65,54 +67,6 @@ public class GamePlayerService {
                                 return Future.<JsonObject>future(promise -> gamePlayerRepository.joinGame(gameId, userId, username, promise));
                             });
                 }).onComplete(resultHandler);
-
-        /*// check if the gameId and inviteCode are valid
-        this.gameRepository.getGameById(gameId, res -> {
-            if (res.succeeded()) {
-                JsonObject game = res.result();
-                log.info("Game found: {}", game.encodePrettily());
-
-                if (game.getInteger("invite_code") != null && game.getInteger("invite_code") != inviteCodeInt) {
-                    resultHandler.handle(Future.failedFuture(new IllegalArgumentException("Invalid invite code: " + inviteCodeInt)));
-                }
-
-            } else {
-                resultHandler.handle(Future.failedFuture(res.cause()));
-            }
-        });
-
-        final String[] username = new String[1];
-        // check if the userId is valid
-        this.userRepository.getUserById(userId, res -> {
-            if (res.succeeded()) {
-                JsonObject user = res.result();
-                username[0] = user.getString("username");
-                log.info("User found: {}", user.encodePrettily());
-            } else {
-                resultHandler.handle(Future.failedFuture(res.cause()));
-            }
-        });
-
-        this.gamePlayerRepository.isPlayerInGame(gameId, userId, res -> {
-            if (res.succeeded()) {
-                boolean isPlayerInGame = res.result();
-                if (isPlayerInGame) {
-                    resultHandler.handle(Future.failedFuture(new RuntimeException(username[0] + " is already in game: " + gameId)));
-                } else {
-                    // join the game
-                    this.gamePlayerRepository.joinGame(gameId, userId, username[0], resp -> {
-                        if (resp.succeeded()) {
-                            JsonObject response = resp.result();
-                            resultHandler.handle(Future.succeededFuture(response));
-                        } else {
-                            resultHandler.handle(Future.failedFuture(resp.cause()));
-                        }
-                    });
-                }
-            } else {
-                resultHandler.handle(Future.failedFuture(res.cause()));
-            }
-        });*/
 
     }
 
