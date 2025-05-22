@@ -1,8 +1,10 @@
 package com.example.gamePlayer;
 
+import com.example.http.ErrorHandler;
 import com.example.http.HttpController;
 import io.vertx.core.Vertx;
 import io.vertx.core.eventbus.EventBus;
+import io.vertx.core.json.JsonObject;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import lombok.extern.slf4j.Slf4j;
@@ -34,13 +36,13 @@ public class GamePlayerController implements HttpController {
         if (userId == null || inviteCode == null) {
             ctx.response()
                     .setStatusCode(400)
-                    .end("Missing required fields: gameId, userId or inviteCode");
+                    .end(new JsonObject().put("errorMsg", "Missing required fields: userId or inviteCode").encodePrettily());
         }
 
         if (inviteCode != null && !inviteCode.matches("^[0-9]{6}$")) {
             ctx.response()
                     .setStatusCode(400)
-                    .end("Invalid invite code");
+                    .end(new JsonObject().put("errorMsg", "Invalid invite code").encodePrettily());
         }
 
         int inviteCodeInt = inviteCode != null ? Integer.parseInt(inviteCode) : 0;
@@ -54,11 +56,9 @@ public class GamePlayerController implements HttpController {
                 eventBus.publish("game.join", res.result());
 
             } else {
-                if (res.cause() instanceof NoSuchElementException) ctx.response().setStatusCode(404).end(res.cause().getMessage());
-                else if (res.cause() instanceof IllegalArgumentException) ctx.response().setStatusCode(400).end(res.cause().getMessage());
-                else if (res.cause() instanceof RuntimeException) ctx.response().setStatusCode(409).end(res.cause().getMessage());
-
-                else ctx.response().setStatusCode(500).end("Failed to create game: " + res.cause());
+                ErrorHandler errorHandler = new ErrorHandler();
+                log.error("Error joining game with invite code: {}", inviteCode, res.cause());
+                errorHandler.handleError(res, ctx);
             }
         });
     }

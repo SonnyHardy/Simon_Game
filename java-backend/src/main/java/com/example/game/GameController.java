@@ -1,5 +1,6 @@
 package com.example.game;
 
+import com.example.http.ErrorHandler;
 import com.example.http.HttpController;
 import io.vertx.core.Vertx;
 import io.vertx.core.eventbus.EventBus;
@@ -34,13 +35,13 @@ public class GameController implements HttpController {
         if (hostId == null || type == null) {
             ctx.response()
                     .setStatusCode(400)
-                    .end("Missing required fields: hostId or type");
+                    .end(new JsonObject().put("errorMsg", "Missing required fields: hostId or type").encodePrettily());
             return;
         }
         if (GameType.stringToType(type) == null) {
             ctx.response()
                     .setStatusCode(400)
-                    .end("Invalid game type");
+                    .end(new JsonObject().put("errorMsg", "Invalid game type").encodePrettily());
             return;
         }
 
@@ -61,10 +62,9 @@ public class GameController implements HttpController {
                 log.info("Event published: game.created with ID: {}", response.getString("gameId"));
 
             } else {
-                if (res.cause() instanceof NoSuchElementException) ctx.response().setStatusCode(404).end(res.cause().getMessage());
-                else if (res.cause() instanceof IllegalArgumentException) ctx.response().setStatusCode(400).end(res.cause().getMessage());
-                else if (res.cause() instanceof RuntimeException) ctx.response().setStatusCode(409).end(res.cause().getMessage());
-                ctx.response().setStatusCode(500).end("Failed to create game: " + res.cause());
+                ErrorHandler errorHandler = new ErrorHandler();
+                log.error("Error creating game: {}", res.cause().getMessage());
+                errorHandler.handleError(res, ctx);
             }
         });
 

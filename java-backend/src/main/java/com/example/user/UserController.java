@@ -1,5 +1,6 @@
 package com.example.user;
 
+import com.example.http.ErrorHandler;
 import com.example.http.HttpController;
 import io.vertx.core.Vertx;
 import io.vertx.core.eventbus.EventBus;
@@ -32,7 +33,8 @@ public class UserController implements HttpController {
         if (userId == null) {
             ctx.response()
                     .setStatusCode(400)
-                    .end("Missing required field: id");
+                    .end(new JsonObject().put("errorMsg", "Missing required field: userId").encodePrettily());
+            return;
         }
 
         userService.getUserById(userId, res -> {
@@ -42,10 +44,10 @@ public class UserController implements HttpController {
                 log.info("User retrieved successfully with ID: {}", response.getString("id"));
 
             } else {
-                if (res.cause() instanceof NoSuchElementException) {
-                    ctx.response().setStatusCode(404).end("User not found with id: " + userId);
-                    log.error("User not found with ID: {}", userId);
-                } else ctx.response().setStatusCode(500).end("Failed to retrieve user: "+ res.cause());
+                ErrorHandler errorHandler = new ErrorHandler();
+                log.error("Error retrieving user with Id: {}", userId, res.cause());
+                errorHandler.handleError(res, ctx);
+
             }
         });
     }
