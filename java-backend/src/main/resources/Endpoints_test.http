@@ -1,0 +1,23 @@
+
+POST http://localhost:8080/api/games
+Content-Type: application/json
+
+{
+  "hostId": "d5d780aa-3567-11f0-9b5f-3e494fcdd9c9",
+  "type": "MULTIPLAYER"
+}
+
+
+###
+GET http://localhost:8080/api/users/d5d780aa-3567-11f0-9b5f-3e494fcdd9c9
+Content-Type: application/json
+
+
+###
+POST localhost:8080/api/games/join
+Content-Type: application/json
+
+{
+  "userId": "7473095e-3679-11f0-9ebf-9e1be4251c6a",
+  "inviteCode": "297037"
+}
