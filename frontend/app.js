@@ -78,7 +78,7 @@ document
   });
 
 document
-    .getElementById("register-form-form")
+    .getElementById("register-form")
     .addEventListener("submit", function (event) {
         event.preventDefault();
 
@@ -90,25 +90,26 @@ document
             email: email,
         };
 
-        fetch("/api/users", {
+        fetch("http://localhost:8080/api/users", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
             },
             body: JSON.stringify(userData),
         })
-            .then((response) => {
-                if (!response.ok) throw new Error("User creation failed");
-                return response.text();
-            })
-            .then((data) => {
-                alert(data);
+            .then(async (response) => {
+                const text = await response.text();
+                if (!response.ok) {
+                    throw new Error(`Server error ${response.status}: ${text}`);
+                }
+                alert(text);
                 document.getElementById("register-form").reset();
             })
             .catch((error) => {
                 console.error("Error:", error);
-                alert("Error creating user");
+                alert("Error creating user: " + error.message);
             });
+
     });
 
 
