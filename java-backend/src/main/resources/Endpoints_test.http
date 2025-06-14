@@ -3,13 +3,13 @@ POST http://localhost:8080/api/games
 Content-Type: application/json
 
 {
-  "hostId": "d5d780aa-3567-11f0-9b5f-3e494fcdd9c9",
+  "hostId": "bb8bb122-4880-11f0-884f-a27ea41d915c",
   "type": "MULTIPLAYER"
 }
 
 
 ###
-GET http://localhost:8080/api/users/d5d780aa-3567-11f0-9b5f-3e494fcdd9c9
+GET http://localhost:8080/api/users/bb8bb122-4880-11f0-884f-a27ea41d915c
 Content-Type: application/json
 
 
@@ -18,6 +18,30 @@ POST localhost:8080/api/games/join
 Content-Type: application/json
 
 {
-  "userId": "7473095e-3679-11f0-9ebf-9e1be4251c6a",
+  "userId": "bb8bb122-4880-11f0-884f-a27ea41d915c",
   "inviteCode": "297037"
+}
+
+###
+POST localhost:8080/api/users
+Content-Type: application/json
+
+{
+  "username": "leo",
+  "email": "leo@gmail.com"
+}
+
+###
+POST localhost:8080/api/objects
+Content-Type: application/json
+
+{
+  "message": "hello world"
+}
+###
+PUT localhost:8080/api/objects/2
+Content-Type: application/json
+
+{
+  "message": "hello world"
 }

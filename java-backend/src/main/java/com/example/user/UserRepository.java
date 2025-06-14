@@ -9,6 +9,7 @@ import io.vertx.jdbcclient.JDBCPool;
 import io.vertx.sqlclient.Tuple;
 
 import java.util.NoSuchElementException;
+import java.util.UUID;
 
 public class UserRepository {
 
@@ -40,4 +41,16 @@ public class UserRepository {
                     }
                 });
     }
+
+    public void insertUser(String username, String email, Handler<AsyncResult<Void>> resultHandler) {
+        String sql = "INSERT INTO users (id, username, email, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())";
+        String generatedId = UUID.randomUUID().toString();
+
+        jdbcPool
+                .preparedQuery(sql)
+                .execute(Tuple.of(generatedId, username, email))
+                .onSuccess(rows -> resultHandler.handle(Future.succeededFuture()))
+                .onFailure(err -> resultHandler.handle(Future.failedFuture(err)));
+    }
+
 }

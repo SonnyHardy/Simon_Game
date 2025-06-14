@@ -76,3 +76,39 @@ document
       })
       .catch((error) => console.error("Error:", error));
   });
+
+document
+    .getElementById("register-form-form")
+    .addEventListener("submit", function (event) {
+        event.preventDefault();
+
+        const username = document.getElementById("register-username").value;
+        const email = document.getElementById("register-email").value;
+
+        const userData = {
+            username: username,
+            email: email,
+        };
+
+        fetch("/api/users", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(userData),
+        })
+            .then((response) => {
+                if (!response.ok) throw new Error("User creation failed");
+                return response.text();
+            })
+            .then((data) => {
+                alert(data);
+                document.getElementById("register-form").reset();
+            })
+            .catch((error) => {
+                console.error("Error:", error);
+                alert("Error creating user");
+            });
+    });
+
+
