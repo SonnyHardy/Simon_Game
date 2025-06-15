@@ -27,8 +27,9 @@ POST localhost:8080/api/users
 Content-Type: application/json
 
 {
-  "username": "test",
-  "email": "test@gmail.com"
+  "username": "test2",
+  "email": "test2@gmail.com",
+  "password": "test2@gmail.com"
 }
 
 ###

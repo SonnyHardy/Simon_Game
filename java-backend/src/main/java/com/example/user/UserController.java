@@ -59,10 +59,11 @@ public class UserController implements HttpController {
         JsonObject body = ctx.body().asJsonObject();
         String username = body.getString("username");
         String email = body.getString("email");
+        String password = body.getString("password");
 
         logger.info("Creating user with username: "+username+ "email: "+ email);
 
-        userService.createUser(username, email, res -> {
+        userService.createUser(username, email,password, res -> {
             if (res.succeeded()) {
                 ctx.response().setStatusCode(201).end("User created and saved in DB.");
                 logger.debug("Created user in database");

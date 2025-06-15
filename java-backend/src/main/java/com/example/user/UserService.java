@@ -19,7 +19,7 @@ public class UserService {
         userRepository.getUserById(userId, resultHandler);
 
     }
-    public void createUser(String username, String email,Handler<AsyncResult<Void>> resultHandler) {
-        userRepository.insertUser(username, email, resultHandler);
+    public void createUser(String username, String email,String password,Handler<AsyncResult<Void>> resultHandler) {
+        userRepository.insertUser(username, email,password, resultHandler);
     }
 }

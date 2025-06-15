@@ -84,10 +84,11 @@ document
 
         const username = document.getElementById("register-username").value;
         const email = document.getElementById("register-email").value;
-
+        const password = document.getElementById("register-password").value;
         const userData = {
             username: username,
             email: email,
+            password: password,
         };
 
         fetch("http://localhost:8080/api/users", {

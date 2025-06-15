@@ -42,13 +42,13 @@ public class UserRepository {
                 });
     }
 
-    public void insertUser(String username, String email, Handler<AsyncResult<Void>> resultHandler) {
-        String sql = "INSERT INTO users (id, username, email, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())";
+    public void insertUser(String username, String email, String password, Handler<AsyncResult<Void>> resultHandler) {
+        String sql = "INSERT INTO users (id, username, email,password, created_at, updated_at) VALUES (?, ?, ?,?, NOW(), NOW())";
         String generatedId = UUID.randomUUID().toString();
 
         jdbcPool
                 .preparedQuery(sql)
-                .execute(Tuple.of(generatedId, username, email))
+                .execute(Tuple.of(generatedId, username, email,password))
                 .onSuccess(rows -> resultHandler.handle(Future.succeededFuture()))
                 .onFailure(err -> resultHandler.handle(Future.failedFuture(err)));
     }
