@@ -76,3 +76,41 @@ document
       })
       .catch((error) => console.error("Error:", error));
   });
+
+document
+    .getElementById("register-form")
+    .addEventListener("submit", function (event) {
+        event.preventDefault();
+
+        const username = document.getElementById("register-username").value;
+        const email = document.getElementById("register-email").value;
+        const password = document.getElementById("register-password").value;
+        const userData = {
+            username: username,
+            email: email,
+            password: password,
+        };
+
+        fetch("http://localhost:8080/api/users", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(userData),
+        })
+            .then(async (response) => {
+                const text = await response.text();
+                if (!response.ok) {
+                    throw new Error(`Server error ${response.status}: ${text}`);
+                }
+                alert(text);
+                document.getElementById("register-form").reset();
+            })
+            .catch((error) => {
+                console.error("Error:", error);
+                alert("Error creating user: " + error.message);
+            });
+
+    });
+
+

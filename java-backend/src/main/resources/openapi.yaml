@@ -8,6 +8,127 @@ servers:
     description: Local server
 
 paths:
+  /api/games:
+    post:
+      summary: Create a new game
+      description: Creates a new game with a host and a game type.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - hostId
+                - type
+              properties:
+                hostId:
+                  type: string
+                  description: Host user ID
+                  example: "d5d780aa-3567-11f0-9b5f-3e494fcdd9c9"
+                type:
+                  type: string
+                  description: Game type (MULTIPLAYER or SOLO)
+                  example: "MULTIPLAYER"
+            example:
+              hostId: "d5d780aa-3567-11f0-9b5f-3e494fcdd9c9"
+              type: "MULTIPLAYER"
+      responses:
+        '201':
+          description: Game successfully created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  gameId:
+                    type: string
+                    example: "a1b2c3d4-5678-90ab-cdef-1234567890ab"
+                  hostId:
+                    type: string
+                  type:
+                    type: string
+        '400':
+          description: Invalid request (missing field or invalid type)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errorMsg:
+                    type: string
+                    example: "Missing required fields: hostId or type"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errorMsg:
+                    type: string
+                    example: "Internal server error"
+
+  /api/games/join:
+    post:
+      summary: Join a game
+      description: Allows a player to join a game with an invitation code.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - userId
+                - inviteCode
+              properties:
+                userId:
+                  type: string
+                  description: User ID
+                  example: "7473095e-3679-11f0-9ebf-9e1be4251c6a"
+                inviteCode:
+                  type: string
+                  description: 6-digit invitation code
+                  example: "297037"
+            example:
+              userId: "7473095e-3679-11f0-9ebf-9e1be4251c6a"
+              inviteCode: "297037"
+      responses:
+        '200':
+          description: Player successfully added to the game
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  gameId:
+                    type: string
+                    example: "a1b2c3d4-5678-90ab-cdef-1234567890ab"
+                  userId:
+                    type: string
+                    example: "7473095e-3679-11f0-9ebf-9e1be4251c6a"
+        '400':
+          description: Invalid request (missing field or invalid code)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errorMsg:
+                    type: string
+                    example: "Invalid invite code"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errorMsg:
+                    type: string
+                    example: "Internal server error"
+
   /api/users/{id}:
     get:
       summary: Get User Details
