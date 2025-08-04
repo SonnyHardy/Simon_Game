@@ -7,8 +7,11 @@ import io.vertx.core.eventbus.EventBus;
 import io.vertx.core.json.JsonObject;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
+import io.vertx.ext.web.handler.BodyHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import static io.vertx.sqlclient.impl.SocketConnectionBase.logger;
 
 public class UserController implements HttpController {
 
@@ -24,7 +27,9 @@ public class UserController implements HttpController {
 
     @Override
     public void registerRoutes(Router router) {
+        router.route("/api/users*").handler(BodyHandler.create());
         router.get("/api/users/:id").handler(this::handleGetUserById);
+        router.post("/api/users").handler(this::handleCreateUser);
     }
 
     private void handleGetUserById(RoutingContext ctx) {
@@ -50,5 +55,31 @@ public class UserController implements HttpController {
             }
         });
     }
+    private void handleCreateUser(RoutingContext ctx) {
+        JsonObject body = ctx.body().asJsonObject();
+        String username = body.getString("username");
+        String email = body.getString("email");
+        String password = body.getString("password");
+
+        logger.info("Creating user with username: "+username+ "email: "+ email);
+
+        userService.createUser(username, email,password, res -> {
+            if (res.succeeded()) {
+                ctx.response().setStatusCode(201).end("User created and saved in DB.");
+                logger.debug("Created user in database");
+
+                // Publish user creation event
+                eventBus.publish("user.created", body);
+
+                logger.info("Event published: user.created with data: {}"+ body.encode());
+            } else {
+                ctx.response()
+                        .setStatusCode(500)
+                        .end("Failed to create user.");
+                logger.error("Failed to create user in database", res.cause());
+            }
+        });
+    }
+
 
 }
