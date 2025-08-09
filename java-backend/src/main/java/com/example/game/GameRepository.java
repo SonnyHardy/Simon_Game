@@ -107,5 +107,4 @@ public class GameRepository {
     public  int generateRandomCode() {
         return (int) (Math.random() * 900000) + 100000; // Generates a random number between 100000 and 999999
     }
-
 }

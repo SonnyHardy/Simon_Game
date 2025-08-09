@@ -1,6 +1,7 @@
 package com.example.user;
 
 import com.example.database.DatabaseClient;
+import org.mindrot.jbcrypt.BCrypt;
 import io.vertx.core.AsyncResult;
 import io.vertx.core.Handler;
 import io.vertx.core.Vertx;
@@ -20,6 +21,7 @@ public class UserService {
 
     }
     public void createUser(String username, String email,String password,Handler<AsyncResult<Void>> resultHandler) {
-        userRepository.insertUser(username, email,password, resultHandler);
+        String hashed = password != null ? BCrypt.hashpw(password, BCrypt.gensalt(12)) : null;
+        userRepository.insertUser(username, email, hashed, resultHandler);
     }
 }

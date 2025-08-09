@@ -4,6 +4,7 @@ import io.vertx.core.AbstractVerticle;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.handler.BodyHandler;
 import io.vertx.ext.web.handler.CorsHandler;
+// Cookie parsing is built-in in Vert.x Web 4.x; no explicit CookieHandler needed
 import io.vertx.ext.web.handler.StaticHandler;
 import io.vertx.ext.web.openapi.RouterBuilder;
 import io.vertx.ext.web.openapi.RouterBuilderOptions;
@@ -31,9 +32,13 @@ public class HttpServerVerticle extends AbstractVerticle {
             "Access-Control-Allow-Origin",
             "origin",
             "Content-Type",
-            "accept"
+            "accept",
+            "Authorization"
         );
-        router.route().handler(CorsHandler.create().allowedHeaders(allowedHeaders));
+        router.route().handler(CorsHandler.create()
+                .allowedHeaders(allowedHeaders)
+                .allowCredentials(true)
+        );
 
 
         router.route("/swagger-ui/*").handler(

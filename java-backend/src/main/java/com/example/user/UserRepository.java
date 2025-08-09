@@ -53,4 +53,20 @@ public class UserRepository {
                 .onFailure(err -> resultHandler.handle(Future.failedFuture(err)));
     }
 
+    public void getUserByUsernameOrEmail(String identifier, Handler<AsyncResult<JsonObject>> resultHandler) {
+        String sql = "SELECT id, username, email, password FROM users WHERE username = ? OR email = ? LIMIT 1";
+        jdbcPool
+                .preparedQuery(sql)
+                .execute(Tuple.of(identifier, identifier))
+                .onSuccess(rows -> {
+                    if (rows.size() == 0) {
+                        resultHandler.handle(Future.failedFuture(new NoSuchElementException("User not found")));
+                        return;
+                    }
+                    JsonObject user = rows.iterator().next().toJson();
+                    resultHandler.handle(Future.succeededFuture(user));
+                })
+                .onFailure(err -> resultHandler.handle(Future.failedFuture(err)));
+    }
+
 }
