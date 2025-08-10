@@ -110,7 +110,15 @@ public class GameRepository {
 
     public void updateGameStatus(String gameId, GameStatus gameStatus, Handler<AsyncResult<JsonObject>> resultHandler) {
         // Prepare the SQL statement
-        String sql = "UPDATE games SET status = ? WHERE id = ?";
+        //String sql = "UPDATE games SET status = ? WHERE id = ?";
+        String sql;
+        if (gameStatus == GameStatus.IN_PROGRESS) {
+            sql = "UPDATE games SET status = ?, started_at = NOW() WHERE id = ?";
+        } else if (gameStatus == GameStatus.FINISHED) {
+            sql = "UPDATE games SET status = ?, ended_at = NOW() WHERE id = ?";
+        } else {
+            sql = "UPDATE games SET status = ? WHERE id = ?";
+        }
 
         // Execute update query
         jdbcPool.preparedQuery(sql)
