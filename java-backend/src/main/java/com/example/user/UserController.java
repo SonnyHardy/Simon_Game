@@ -61,7 +61,13 @@ public class UserController implements HttpController {
         String email = body.getString("email");
         String password = body.getString("password");
 
-        logger.info("Creating user with username: "+username+ "email: "+ email);
+        //logger.info("Creating user with username: "+username+ "email: "+ email);
+        if (username == null || email == null || password == null) {
+            // If any required field is missing, return a 400 error
+            errorHandler.handleError(400, ctx, "Missing required fields: username, email or password");
+            return;
+        }
+        logger.info("Creating user with username: "+username+ " email: "+ email + " password: "+ password);
 
         userService.createUser(username, email,password, res -> {
             if (res.succeeded()) {

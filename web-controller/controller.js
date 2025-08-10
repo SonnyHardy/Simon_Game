@@ -1,11 +1,9 @@
 // Get controller id from query parameter 'id'
 const controllerIdElement = document.getElementById('controllerId');
-const usernameEl = document.getElementById('username');
 const params = new URLSearchParams(window.location.search);
 let controllerId = params.get('id');
-const gameId = params.get('gameId') || localStorage.getItem('gameId') || '';
-const userId = params.get('userId') || localStorage.getItem('userId') || '';
-const username = params.get('username') || localStorage.getItem('username') || '';
+let mqttMessagePrefix = window.__ENV__.MQTT_MESSAGE_PREFIX || 'simon/game/';
+
 
 // Generate controller id and append to URL if not given
 if (!controllerId) {
@@ -14,34 +12,19 @@ if (!controllerId) {
     window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
 }
 controllerIdElement.innerText = controllerId;
-if (username) usernameEl.textContent = username;
 
 // Connect to Mosquitto server, subscribe and receive messages on topic 'simon/game/#'
 // https://github.com/mqttjs/MQTT.js
-const client = mqtt.connect('ws://localhost:9001', {
-    username: 'your_mqtt_username',
-    password: 'your_mqtt_password'
+const client = mqtt.connect("ws://" + window.__ENV__.MQTT_BROKER_URL + ":" + window.__ENV__.MQTT_BROKER_PORT , {
+    username: window.__ENV__.MQTT_USERNAME,
+    password: window.__ENV__.MQTT_PASSWORD,
 });
 
 client.on('connect', () => {
     console.log('✅ Connected to MQTT broker');
-    client.subscribe(`simon/game/${gameId}/#`, err => {
+    client.subscribe(mqttMessagePrefix + 'simon/game/#', err => {
         if (err) console.error('❌ Subscribe Fehler:', err);
     });
-
-    // Announce online
-    client.publish(`simon/game/${gameId}/controller/online`, JSON.stringify({ userId, controllerId, username }));
-});
-
-// Exit button: mark offline and close popup
-document.getElementById('btn-exit')?.addEventListener('click', () => {
-  try {
-    client.publish(`simon/game/${gameId}/controller/offline`, JSON.stringify({ userId, controllerId }));
-    client.end(true);
-  } catch (e) {
-    console.warn('Error while disconnecting MQTT:', e);
-  }
-  window.close();
 });
 
 client.on('message', (topic, message) => {
@@ -50,7 +33,7 @@ client.on('message', (topic, message) => {
 });
 
 function publishMessage(message) {
-    client.publish(`simon/game/${gameId}/controller/input`, JSON.stringify({ userId, controllerId, input: message }));
+    client.publish(mqttMessagePrefix + 'simon/game/start', message);
 }
 
 function updateLCD(textLine1, textLine2, textLine3) {
@@ -187,11 +170,4 @@ document.querySelectorAll('.color-button').forEach(button => {
             }
         }
     });
-});
-// Ready/Not ready events (bind buttons if present)
-document.getElementById('btn-green')?.addEventListener('click', () => {
-  client.publish(`simon/game/${gameId}/controller/ready`, JSON.stringify({ userId, controllerId, ready: true }));
-});
-document.getElementById('btn-red')?.addEventListener('click', () => {
-  client.publish(`simon/game/${gameId}/controller/ready`, JSON.stringify({ userId, controllerId, ready: false }));
 });

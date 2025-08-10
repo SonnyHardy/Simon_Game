@@ -44,6 +44,11 @@ public class AuthController implements HttpController {
         String identifier = body.getString("identifier"); // username or email
         String password = body.getString("password");
 
+        if (identifier == null || password == null) {
+            ctx.response().setStatusCode(400).end(new JsonObject().put("error", "Missing credentials").encode());
+            return;
+        }
+
         authService.login(identifier, password, ar -> {
             if (ar.succeeded()) {
                 JsonObject tokens = ar.result();

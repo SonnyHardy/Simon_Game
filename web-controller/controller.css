@@ -10,11 +10,6 @@ body {
     font-family: sans-serif;
 }
 
-/* Exit button hover */
-#btn-exit:hover {
-    filter: brightness(1.1);
-}
-
 #controllerId {
     font-size: 1rem;
     color: lightgray;
