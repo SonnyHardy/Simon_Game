@@ -43,13 +43,29 @@ public class UserRepository {
     }
 
     public void insertUser(String username, String email, String password, Handler<AsyncResult<Void>> resultHandler) {
-        String sql = "INSERT INTO users (id, username, email, created_at, updated_at) VALUES (?, ?,?, NOW(), NOW())";
+        String sql = "INSERT INTO users (id, username, email, password, created_at, updated_at) VALUES (?, ?, ?, ?, NOW(), NOW())";
         String generatedId = UUID.randomUUID().toString();
 
         jdbcPool
                 .preparedQuery(sql)
-                .execute(Tuple.of(generatedId, username, email,password))
+                .execute(Tuple.of(generatedId, username, email, password))
                 .onSuccess(rows -> resultHandler.handle(Future.succeededFuture()))
+                .onFailure(err -> resultHandler.handle(Future.failedFuture(err)));
+    }
+
+    public void getUserByUsernameOrEmail(String identifier, Handler<AsyncResult<JsonObject>> resultHandler) {
+        String sql = "SELECT id, username, email, password FROM users WHERE username = ? OR email = ? LIMIT 1";
+        jdbcPool
+                .preparedQuery(sql)
+                .execute(Tuple.of(identifier, identifier))
+                .onSuccess(rows -> {
+                    if (rows.size() == 0) {
+                        resultHandler.handle(Future.failedFuture(new NoSuchElementException("User not found")));
+                        return;
+                    }
+                    JsonObject user = rows.iterator().next().toJson();
+                    resultHandler.handle(Future.succeededFuture(user));
+                })
                 .onFailure(err -> resultHandler.handle(Future.failedFuture(err)));
     }
 
