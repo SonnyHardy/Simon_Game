@@ -45,9 +45,9 @@ services:
       context: ./java-backend   # Pfad zum Verzeichnis des Dockerfile des Java-Backends
       dockerfile: Dockerfile
     develop:
-        watch:
-            - action: rebuild
-              path: ./java-backend
+      watch:
+        - action: rebuild
+          path: ./java-backend
     ports:
       - "8080:8080"             # Port für die REST-API
     environment:
@@ -56,16 +56,15 @@ services:
       DB_NAME: ${DB_NAME}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
-      JWT_SECRET: ${JWT_SECRET}
       MQTT_HOST: mosquitto
       MQTT_PORT: 1883
       MQTT_USERNAME: ${MQTT_USERNAME}
       MQTT_PASSWORD: ${MQTT_PASSWORD}
     depends_on:
       mosquitto:
-          condition: service_started
+        condition: service_started
       mariadb:
-          condition: service_healthy
+        condition: service_healthy
     restart: unless-stopped
 
   phpmyadmin:
@@ -97,3 +96,4 @@ services:
 networks:
   default:
     name: simon-network
+

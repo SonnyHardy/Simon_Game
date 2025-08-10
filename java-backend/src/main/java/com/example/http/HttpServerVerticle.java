@@ -36,9 +36,15 @@ public class HttpServerVerticle extends AbstractVerticle {
             "Authorization"
         );
         router.route().handler(CorsHandler.create()
-                .allowedHeaders(allowedHeaders)
-                .allowCredentials(true)
-        );
+    .addRelativeOrigin(".*")
+    .allowCredentials(true)
+    .allowedMethod(io.vertx.core.http.HttpMethod.GET)
+    .allowedMethod(io.vertx.core.http.HttpMethod.POST)
+    .allowedMethod(io.vertx.core.http.HttpMethod.PUT)
+    .allowedMethod(io.vertx.core.http.HttpMethod.DELETE)
+    .allowedMethod(io.vertx.core.http.HttpMethod.OPTIONS)
+    .allowedHeader("Content-Type")
+    .allowedHeader("Authorization"));
 
 
         router.route("/swagger-ui/*").handler(

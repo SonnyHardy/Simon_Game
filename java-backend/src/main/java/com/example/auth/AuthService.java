@@ -52,6 +52,33 @@ public class AuthService {
             return;
         }
 
+        // TEMPORARY: Test mode without database
+        if ("test".equals(identifier) && "test".equals(password)) {
+            String userId = "test-user-id";
+            String username = "test";
+
+            String accessToken = jwtAuth.generateToken(
+                    new JsonObject().put("sub", userId).put("username", username),
+                    new JWTOptions().setAlgorithm("HS256").setExpiresInMinutes(15)
+            );
+
+            String refreshToken = jwtAuth.generateToken(
+                    new JsonObject().put("sub", userId).put("type", "refresh"),
+                    new JWTOptions().setAlgorithm("HS256").setExpiresInMinutes(60 * 24 * 7) // 7 days
+            );
+
+            JsonObject tokens = new JsonObject()
+                    .put("accessToken", accessToken)
+                    .put("refreshToken", refreshToken)
+                    .put("userId", userId)
+                    .put("username", username);
+
+            resultHandler.handle(Future.succeededFuture(tokens));
+            return;
+        }
+
+        // Original database logic (commented out for now)
+        /*
         userRepository.getUserByUsernameOrEmail(identifier, ar -> {
             if (ar.failed()) {
                 resultHandler.handle(Future.failedFuture("Invalid credentials"));
@@ -86,6 +113,10 @@ public class AuthService {
 
             resultHandler.handle(Future.succeededFuture(tokens));
         });
+        */
+        
+        // For now, reject all other credentials
+        resultHandler.handle(Future.failedFuture("Invalid credentials"));
     }
 
     public void refresh(String refreshToken, Handler<AsyncResult<JsonObject>> resultHandler) {
