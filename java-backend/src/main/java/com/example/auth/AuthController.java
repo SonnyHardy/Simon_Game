@@ -7,7 +7,9 @@ import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import io.vertx.core.http.Cookie;
 import io.vertx.core.http.CookieSameSite;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class AuthController implements HttpController {
 
     private final AuthService authService;
@@ -59,6 +61,8 @@ public class AuthController implements HttpController {
                 Cookie refresh = Cookie.cookie("refreshToken", tokens.getString("refreshToken"));
                 refresh.setHttpOnly(true).setPath("/api/auth").setMaxAge(60L * 60 * 24 * 7).setSameSite(CookieSameSite.LAX);
 
+                log.info("User {} logged in successfully", identifier);
+                log.info("Generated tokens (AuthController): {}", tokens.encodePrettily());
                 ctx.response().addCookie(access).addCookie(refresh)
                         .setStatusCode(200)
                         .end(new JsonObject()

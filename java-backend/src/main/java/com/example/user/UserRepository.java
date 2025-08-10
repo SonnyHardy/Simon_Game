@@ -7,10 +7,12 @@ import io.vertx.core.Handler;
 import io.vertx.core.json.JsonObject;
 import io.vertx.jdbcclient.JDBCPool;
 import io.vertx.sqlclient.Tuple;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.NoSuchElementException;
 import java.util.UUID;
 
+@Slf4j
 public class UserRepository {
 
     // Database connection pool
@@ -64,6 +66,7 @@ public class UserRepository {
                         return;
                     }
                     JsonObject user = rows.iterator().next().toJson();
+                    log.info("User found: {}", user.encodePrettily());
                     resultHandler.handle(Future.succeededFuture(user));
                 })
                 .onFailure(err -> resultHandler.handle(Future.failedFuture(err)));
