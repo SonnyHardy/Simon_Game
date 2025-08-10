@@ -18,8 +18,8 @@ public class MqttVerticle extends AbstractVerticle {
 
         MqttClientOptions options = new MqttClientOptions()
                 .setAutoKeepAlive(true)
-                .setUsername(dotenv.get("MQTT_USERNAME") != null ? dotenv.get("MQTT_USERNAME") : "your_mqtt_username")
-                .setPassword(dotenv.get("MQTT_PASSWORD") != null ? dotenv.get("MQTT_PASSWORD") : "your_mqtt_password");
+                .setUsername(dotenv.get("MQTT_USERNAME") != null ? dotenv.get("MQTT_USERNAME") : "group-38")
+                .setPassword(dotenv.get("MQTT_PASSWORD") != null ? dotenv.get("MQTT_PASSWORD") : "S4k#sL8yNp1X");
 
         MqttClient mqttClient = MqttClient.create(vertx, options);
 

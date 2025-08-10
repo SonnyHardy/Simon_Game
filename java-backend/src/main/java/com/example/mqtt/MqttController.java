@@ -63,6 +63,27 @@ public class MqttController {
             mqttService.publishColorSequence(colorSequence);
         });
 
+        // Game scores updated
+        this.eventBus.consumer("game.scores.updated", scores -> {
+            logger.info("Message received via EventBus: 'game.scores.updated'");
+            JsonObject scoreData = (JsonObject) scores.body();
+            mqttService.publishGameScores(scoreData);
+        });
+
+        // Player eliminated
+        this.eventBus.consumer("game.player.eliminated", eliminationData -> {
+            logger.info("Message received via EventBus: 'game.player.eliminated'");
+            JsonObject eliminationInfo = (JsonObject) eliminationData.body();
+            mqttService.publishPlayerEliminated(eliminationInfo);
+        });
+
+        // Game over
+        this.eventBus.consumer("game.over", gameOverData -> {
+            logger.info("Message received via EventBus: 'game.over'");
+            JsonObject gameOverInfo = (JsonObject) gameOverData.body();
+            mqttService.publishGameOver(gameOverInfo);
+        });
+
         // Objects
         this.eventBus.consumer("object.created", msg -> {
             logger.info("Message received via EventBus: 'object.created'");

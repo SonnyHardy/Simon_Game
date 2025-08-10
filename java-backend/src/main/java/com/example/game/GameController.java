@@ -1,9 +1,9 @@
 package com.example.game;
 
 import com.example.gamePlayer.GamePlayerService;
+import com.example.gameTurn.GameTurnRequest;
 import com.example.http.ErrorHandler;
 import com.example.http.HttpController;
-import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import io.vertx.core.eventbus.EventBus;
 import io.vertx.core.json.JsonObject;
@@ -29,8 +29,91 @@ public class GameController implements HttpController {
     public void registerRoutes(Router router) {
         router.post("/api/games").handler(this::handleCreateGame);
         router.post("/api/games/:gameId/start").handler(this::handleStartGame);
-        //router.get("/api/games/:id").handler(this::handleGetGame);
-        //router.delete("/api/games/:id").handler(this::handleDeleteGame);
+        router.post("/api/games/:gameId/turns").handler(this::handleGameTurns);
+    }
+
+    private void handleGameTurns(RoutingContext ctx) {
+        String gameId = ctx.request().getParam("gameId");
+        if (gameId == null) {
+            // If gameId is null, return a 400 error
+            errorHandler.handleError(400, ctx, "Missing parameter: gameId");
+            return;
+        }
+
+        String playerId = ctx.body().asJsonObject().getString("playerId");
+        int moveTime = ctx.body().asJsonObject().getInteger("moveTime");
+
+        String[] generatedSequence = ctx.body().asJsonObject().getJsonArray("generatedSequence")
+                .stream()
+                .map(Object::toString)
+                .toArray(String[]::new);
+
+        String[] playedSequence = ctx.body().asJsonObject().getJsonArray("playedSequence")
+                .stream()
+                .map(Object::toString)
+                .toArray(String[]::new);
+
+        if (playerId == null || generatedSequence.length < 1 || playedSequence.length < 1 || moveTime < 1) {
+            // If playerId or sequences are null, return a 400 error
+            errorHandler.handleError(400, ctx, "Missing required fields: playerId, moveTime, generatedSequence or playedSequence");
+            return;
+        }
+
+        GameTurnRequest turnRequest = GameTurnRequest.builder()
+                .playerId(playerId)
+                .generatedSequence(generatedSequence)
+                .playedSequence(playedSequence)
+                .moveTime(moveTime)
+                .build();
+
+        this.gameService.handleGameTurn(gameId, turnRequest, res -> {
+            if (res.succeeded()) {
+                JsonObject response = res.result();
+                JsonObject nextColorSequence = response.getJsonObject("nextColorSequence");
+                JsonObject scores = new JsonObject();
+                scores.put("scores", response.getJsonArray("scores"));
+                boolean isPlayerEliminated = response.getBoolean("isPlayerEliminated");
+                boolean isGameOver = response.getBoolean("isGameOver");
+
+                // publish updated scores to the event bus
+                scores.put("gameId", gameId);
+                eventBus.publish("game.scores.updated", scores);
+                log.info("Event published: game.scores.updated with data: {}", scores.encodePrettily());
+
+                // publish player elimination status to the event bus
+                if (isPlayerEliminated) {
+                    JsonObject eliminationData = new JsonObject()
+                            .put("gameId", gameId)
+                            .put("playerId", turnRequest.getPlayerId())
+                            .put("isPlayerEliminated", true);
+                    eventBus.publish("game.player.eliminated", eliminationData);
+                    log.info("Event published: game.player.eliminated with data: {}", eliminationData.encodePrettily());
+                }
+
+                if (!isGameOver) {
+                    // publish the next color sequence to the event bus
+                    nextColorSequence.put("gameId", gameId);
+                    eventBus.publish("game.color.sequence", nextColorSequence);
+                    log.info("Event published: game.color.sequence with data: {}", nextColorSequence.encodePrettily());
+
+                } else {
+                    // If the game is over, publish a game over event
+                    JsonObject gameOverData = new JsonObject()
+                            .put("gameId", gameId)
+                            .put("isGameOver", true);
+                    eventBus.publish("game.over", gameOverData);
+                    log.info("Event published: game.over with data: {}", gameOverData.encodePrettily());
+                }
+
+                ctx.response().setStatusCode(200).end(response.encodePrettily());
+
+            } else {
+                log.error("Error processing game turn: {}", res.cause().getMessage());
+                // Handle the error using the ErrorHandler
+                errorHandler.handleError(res, ctx);
+            }
+        });
+
     }
 
     private void handleStartGame(RoutingContext ctx) {

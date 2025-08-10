@@ -64,4 +64,22 @@ public class MqttService {
         mqttClient.publish("simon/game/" + gameId + "/color/sequence", colorSequence.toBuffer(), MqttQoS.AT_MOST_ONCE, false, false);
         logger.info("📡 MQTT published color sequence for game: {}", gameId);
     }
+
+    public void publishGameScores(JsonObject scoreData) {
+        String gameId = scoreData.getString("gameId");
+        mqttClient.publish("simon/game/" + gameId + "/scores/updated", scoreData.toBuffer(), MqttQoS.AT_MOST_ONCE, false, false);
+        logger.info("📡 MQTT published game scores updated for game: {}", gameId);
+    }
+
+    public void publishPlayerEliminated(JsonObject eliminationInfo) {
+        String gameId = eliminationInfo.getString("gameId");
+        mqttClient.publish("simon/game/" + gameId + "/player/eliminated", eliminationInfo.toBuffer(), MqttQoS.AT_MOST_ONCE, false, false);
+        logger.info("📡 MQTT published player eliminated for game: {}", gameId);
+    }
+
+    public void publishGameOver(JsonObject gameOverInfo) {
+        String gameId = gameOverInfo.getString("gameId");
+        mqttClient.publish("simon/game/" + gameId + "/over", gameOverInfo.toBuffer(), MqttQoS.AT_MOST_ONCE, false, false);
+        logger.info("📡 MQTT published game over for game: {}", gameId);
+    }
 }

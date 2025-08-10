@@ -164,19 +164,18 @@ public class GamePlayerService {
                             if (nextPlayer == null) {
                                 nextPlayer = players.stream()
                                     .filter(player -> !player.isEliminated())
-                                    .min((p1, p2) -> Integer.compare(p1.getPlayerOrder(), p2.getPlayerOrder()))
+                                    .min(Comparator.comparingInt(GamePlayerModel::getPlayerOrder))
                                     .orElse(null);
                             }
                         }
 
-                        if (nextPlayer == null) {
-                            log.error("No valid next player found for game: {}", gameId);
-                            return Future.failedFuture(new NoSuchElementException("No valid next player found for game: " + gameId));
+                        if (nextPlayer != null) {
+                            log.info("Next player selected: userId={}, playerOrder={}",
+                                    nextPlayer.getUserId(), nextPlayer.getPlayerOrder());
+                        } else {
+                            log.warn("No next player could be determined for game: {}", gameId);
                         }
 
-                        log.info("Next player selected: userId={}, playerOrder={}", 
-                            nextPlayer.getUserId(), nextPlayer.getPlayerOrder());
-                        
                         return Future.succeededFuture(nextPlayer);
                     });
             });

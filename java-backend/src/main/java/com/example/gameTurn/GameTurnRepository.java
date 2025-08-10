@@ -29,7 +29,7 @@ public class GameTurnRepository {
                 .execute(Tuple.of(gameId), ar -> {
                     if (ar.succeeded()) {
                         log.debug("Query executed successfully for game: {}", gameId);
-                        if (ar.result().rowCount() > 0) {
+                        if (ar.result().size() > 0) {
                             Row row = ar.result().iterator().next();
                             GameTurnModel gameTurn = mapRowToGameTurn(row);
                             promise.complete(Optional.of(gameTurn));
@@ -45,6 +45,35 @@ public class GameTurnRepository {
         );
     }
 
+    public Future<Void> saveTurn(GameTurnModel gameTurn) {
+        log.debug("Saving game turn: {}", gameTurn);
+
+        String sql = "INSERT INTO game_turns (id, game_id, player_id, turn_number, generated_sequence, sequence_length, played_sequence, move_time) " +
+                     "VALUES (?, ?, ?, ?, ?, ?, ?,?)";
+
+        return Future.future(promise ->
+            jdbcPool.preparedQuery(sql)
+                .execute(Tuple.of(
+                    gameTurn.getId(),
+                    gameTurn.getGameId(),
+                    gameTurn.getPlayerId(),
+                    gameTurn.getTurnNumber(),
+                    String.join(",", gameTurn.getGeneratedSequence()),
+                    gameTurn.getSequenceLength(),
+                    String.join(",", gameTurn.getPlayedSequence()),
+                    gameTurn.getMoveTime()
+                ), ar -> {
+                    if (ar.succeeded()) {
+                        log.debug("Game turn saved successfully: {}", gameTurn.getGameId());
+                        promise.complete();
+                    } else {
+                        log.error("Failed to save game turn: {}. Error: {}", gameTurn.getGameId(), ar.cause().getMessage());
+                        promise.fail(ar.cause());
+                    }
+                })
+        );
+    }
+
     private GameTurnModel mapRowToGameTurn(Row row) {
         try {
             log.debug("Mapping row to GameTurnModel: {}", row);
@@ -53,9 +82,9 @@ public class GameTurnRepository {
             String gameId = row.getString("game_id");
             String playerId = row.getString("player_id");
             Integer turnNumber = row.getInteger("turn_number");
-            String generatedSequence = row.getString("generated_sequence");
+            String[] generatedSequence = row.getString("generated_sequence").split(",");
             Integer sequenceLength = row.getInteger("sequence_length");
-            String playedSequence = row.getString("played_sequence");
+            String[] playedSequence = row.getString("played_sequence").split(",");
             Integer moveTime = row.getInteger("move_time");
             
             log.debug("Row values: gameId={}, playerId={}, turnNumber={}, generatedSequence={}, sequenceLength={}, playedSequence={}, moveTime={}", 

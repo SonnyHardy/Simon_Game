@@ -12,6 +12,7 @@ import io.vertx.sqlclient.Tuple;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
 
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
@@ -24,6 +25,35 @@ public class GamePlayerRepository {
 
     public GamePlayerRepository() {
         this.jdbcPool = DatabaseClient.getInstance();
+    }
+
+    public Future<GamePlayerModel> getGamePlayer(String playerId, String gameId) {
+        // Prepare the SQL statement
+        String sql = "SELECT * FROM game_players WHERE user_id = ? AND game_id = ?";
+
+        // Execute select query
+        return Future.future(promise -> jdbcPool.preparedQuery(sql)
+                .execute(Tuple.of(playerId, gameId), ar -> {
+                    if (ar.succeeded()) {
+                        if (ar.result().size() > 0) {
+                            Row row = ar.result().iterator().next();
+                            GamePlayerModel gamePlayer = GamePlayerModel.builder()
+                                    .gameId(row.getString("game_id"))
+                                    .userId(row.getString("user_id"))
+                                    .playerOrder(row.getInteger("player_order"))
+                                    .gameRound(row.getInteger("game_round"))
+                                    .totalMoveTime(row.getInteger("total_move_time"))
+                                    .isEliminated(row.getBoolean("is_eliminated"))
+                                    .status(GamePlayerStatus.valueOf(row.getString("status")))
+                                    .build();
+                            promise.complete(gamePlayer);
+                        } else {
+                            promise.fail(new NoSuchElementException("No player found with id: " + playerId));
+                        }
+                    } else {
+                        promise.fail(ar.cause());
+                    }
+                }));
     }
 
     public void joinGame(String gameId, String userId, String username, Handler<AsyncResult<JsonObject>> resultHandler) {
@@ -113,6 +143,30 @@ public class GamePlayerRepository {
                         promise.complete();
                     } else {
                         promise.fail(result.cause());
+                    }
+                }));
+    }
+
+    public Future<Void> updateGamePlayer(GamePlayerModel gamePlayer) {
+        // Prepare the SQL statement to update game player
+        String sql = "UPDATE game_players SET game_round = ?, total_move_time = ?, is_eliminated = ? " +
+                     "WHERE user_id = ? AND game_id = ?";
+
+        // Execute update query
+        return Future.future(promise -> jdbcPool.preparedQuery(sql)
+                .execute(Tuple.of(
+                        gamePlayer.getGameRound(),
+                        gamePlayer.getTotalMoveTime(),
+                        gamePlayer.isEliminated(),
+                        gamePlayer.getUserId(),
+                        gamePlayer.getGameId()
+                ), ar -> {
+                    if (ar.succeeded()) {
+                        log.info("Successfully updated game player: {}", gamePlayer.getUserId());
+                        promise.complete();
+                    } else {
+                        log.error("Failed to update game player: {}. Error: {}", gamePlayer.getUserId(), ar.cause().getMessage());
+                        promise.fail(ar.cause());
                     }
                 }));
     }
