@@ -1,9 +1,11 @@
+### Test endpoints for the Java backend application
 
+### Create a new game
 POST http://localhost:8080/api/games
 Content-Type: application/json
 
 {
-  "hostId": "bb8bb122-4880-11f0-884f-a27ea41d915c",
+  "hostId": "d5d780aa-3567-11f0-9b5f-3e494fcdd9c9",
   "type": "MULTIPLAYER"
 }
 
@@ -13,13 +15,27 @@ GET http://localhost:8080/api/users/bb8bb122-4880-11f0-884f-a27ea41d915c
 Content-Type: application/json
 
 
-###
+### Join a game
 POST localhost:8080/api/games/join
 Content-Type: application/json
 
 {
-  "userId": "bb8bb122-4880-11f0-884f-a27ea41d915c",
-  "inviteCode": "297037"
+  "userId": "7473095e-3679-11f0-9ebf-9e1be4251c6a",
+  "inviteCode": "651210"
+}
+
+### Start a game
+POST http://localhost:8080/api/games/2d32edf4-12a4-4a40-87ac-f65cf2feab60/start
+Content-Type: application/json
+
+
+### Update player status
+POST http://localhost:8080/api/players/d5d780aa-3567-11f0-9b5f-3e494fcdd9c9/updateStatus
+Content-Type: application/json
+
+{
+  "status": "READY",
+  "gameId": "2d32edf4-12a4-4a40-87ac-f65cf2feab60"
 }
 
 ###

@@ -50,6 +50,19 @@ public class MqttController {
             mqttService.publishGameStop();
         });
 
+        // Player status update
+        this.eventBus.consumer("player.status", msg -> {
+            logger.info("Message received via EventBus: 'player.status'");
+            mqttService.publishUpdatePlayerStatus((JsonObject) msg.body());
+        });
+
+        // Color sequence
+        this.eventBus.consumer("game.color.sequence", sequence -> {
+            logger.info("Message received via EventBus: 'game.color.sequence'");
+            JsonObject colorSequence = (JsonObject) sequence.body();
+            mqttService.publishColorSequence(colorSequence);
+        });
+
         // Objects
         this.eventBus.consumer("object.created", msg -> {
             logger.info("Message received via EventBus: 'object.created'");
@@ -74,6 +87,8 @@ public class MqttController {
             switch (topic) {
                 case "demo/hello_world" ->
                     this.eventBus.publish("mqtt.demo.message", payload);
+                case "simon/game/object/created" ->
+                    logger.info("Object created: {}", payload.toString());
                 default ->
                     logger.info("Handler for topic: {} not implemented", topic);
             }
@@ -82,7 +97,9 @@ public class MqttController {
 
         mqttClient.subscribe(Map.of(
                 "demo/hello_world", 0,
-                "test/output", 0
+                "test/output", 0,
+                "simon/game", 0,
+                "simon/game/object/created", 0
         ));
 
     }

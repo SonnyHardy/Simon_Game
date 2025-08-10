@@ -18,7 +18,7 @@ public class GameTurnModel {
     private String generatedSequence;
     private int sequenceLength;
     private String playedSequence;
-    private int pointsEarned;
+    private int moveTime;
     private LocalDateTime createdAt;
 
 }
