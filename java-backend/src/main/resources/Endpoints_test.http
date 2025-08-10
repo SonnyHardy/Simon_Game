@@ -1,5 +1,15 @@
 ### Test endpoints for the Java backend application
 
+### User Registration
+POST http://localhost:8080/api/users
+Content-Type: application/json
+
+{
+    "username": "testuser",
+    "email": "user@gmail.com",
+    "password": "testpassword"
+}
+
 ### Create a new game
 POST http://localhost:8080/api/games
 Content-Type: application/json
