@@ -1,4 +1,4 @@
-document
+/*document
   .getElementById("open-webcontroller")
   .addEventListener("click", function () {
     window.open(
@@ -6,7 +6,7 @@ document
       "Webcontroller",
       "resizable,height=600,width=550"
     );
-  });
+  });*/
 
 document
   .getElementById("create-form")
