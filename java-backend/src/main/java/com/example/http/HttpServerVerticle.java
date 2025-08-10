@@ -71,7 +71,7 @@ public class HttpServerVerticle extends AbstractVerticle {
             .requestHandler(router)
             .listen(8080, http -> {
                 if (http.succeeded()) {
-                    logger.info("HTTP server started on port 8080");
+                    logger.info("HTTP server (updated) started on port 8080");
                 } else {
                     logger.error("Failed to start HTTP server: {}", http.cause().getMessage());
                 }

@@ -11,7 +11,9 @@ import io.vertx.mqtt.MqttClientOptions;
 public class MqttVerticle extends AbstractVerticle {
 
     private static final Logger logger = LoggerFactory.getLogger(MqttVerticle.class);
-    Dotenv dotenv = Dotenv.load();
+    Dotenv dotenv = Dotenv.configure()
+            .ignoreIfMissing() // Ignore if the .env file is not present
+            .load();
 
     @Override
     public void start() {

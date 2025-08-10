@@ -90,8 +90,8 @@ services:
     ports:
       - "80:80"    # HTTP
       - "443:443"  # HTTPS (konfiguriere SSL entsprechend)
-#    depends_on:
-#      - java-backend
+    depends_on:
+      - java-backend
     restart: unless-stopped
 
 networks:

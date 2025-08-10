@@ -15,10 +15,10 @@ public class GameTurnModel {
     private String gameId;
     private String playerId;
     private int turnNumber;
-    private String generatedSequence;
+    private String[] generatedSequence;
     private int sequenceLength;
-    private String playedSequence;
-    private int pointsEarned;
+    private String[] playedSequence;
+    private int moveTime;
     private LocalDateTime createdAt;
 
 }

@@ -24,6 +24,11 @@ CREATE TABLE games (
 CREATE TABLE game_players (
     game_id VARCHAR(36) NOT NULL,
     user_id VARCHAR(36) NOT NULL,
+    controller_id VARCHAR(36) default 'Web Controller',
+    player_order INT NOT NULL,
+    status ENUM('READY', 'NOT_READY') DEFAULT 'NOT_READY',
+    game_round INT DEFAULT 0,
+    total_move_time INT DEFAULT 0,
     joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (game_id, user_id),
     FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE,

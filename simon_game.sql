@@ -27,9 +27,14 @@ CREATE TABLE `games` (
 --
 
 CREATE TABLE `game_players` (
-  `game_id` varchar(36) NOT NULL,
-  `user_id` varchar(36) NOT NULL,
-  `joined_at` timestamp NULL DEFAULT current_timestamp()
+    `game_id` VARCHAR(36) NOT NULL,
+    `user_id` VARCHAR(36) NOT NULL,
+    `controller_id` VARCHAR(36) default 'Web Controller',
+    `player_order` INT NOT NULL,
+    `status` ENUM('READY', 'NOT_READY') DEFAULT 'NOT_READY',
+    `game_round` INT DEFAULT 0,
+    `total_move_time` INT DEFAULT 0,
+    `joined_at` TIMESTAMP DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
 
