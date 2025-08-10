@@ -108,4 +108,26 @@ public class GameRepository {
         return (int) (Math.random() * 900000) + 100000; // Generates a random number between 100000 and 999999
     }
 
+    public void updateGameStatus(String gameId, GameStatus gameStatus, Handler<AsyncResult<JsonObject>> resultHandler) {
+        // Prepare the SQL statement
+        String sql = "UPDATE games SET status = ? WHERE id = ?";
+
+        // Execute update query
+        jdbcPool.preparedQuery(sql)
+                .execute(Tuple.of(gameStatus.name(), gameId), ar -> {
+                    if (ar.succeeded()) {
+                        JsonObject response = new JsonObject();
+                        if (gameStatus.name().equals(GameStatus.IN_PROGRESS.name())) {
+                            response.put("message", "Game started successfully");
+                        } else if (gameStatus.name().equals(GameStatus.FINISHED.name())) {
+                            response.put("message", "Game finished successfully");
+                        }
+                        response.put("gameId", gameId);
+                        response.put("status", gameStatus.name());
+                        resultHandler.handle(Future.succeededFuture(response));
+                    } else {
+                        resultHandler.handle(Future.failedFuture(ar.cause()));
+                    }
+                });
+    }
 }

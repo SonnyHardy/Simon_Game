@@ -43,7 +43,7 @@ public class UserRepository {
     }
 
     public void insertUser(String username, String email, String password, Handler<AsyncResult<Void>> resultHandler) {
-        String sql = "INSERT INTO users (id, username, email,password, created_at, updated_at) VALUES (?, ?, ?,?, NOW(), NOW())";
+        String sql = "INSERT INTO users (id, username, email, created_at, updated_at) VALUES (?, ?,?, NOW(), NOW())";
         String generatedId = UUID.randomUUID().toString();
 
         jdbcPool
