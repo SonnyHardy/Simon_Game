@@ -6,7 +6,6 @@ import com.example.game.GameController;
 import com.example.auth.AuthController;
 import com.example.gamePlayer.GamePlayerController;
 import com.example.user.UserController;
-import io.github.cdimascio.dotenv.Dotenv;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,7 +24,8 @@ import io.vertx.core.json.JsonObject;
 public class MainVerticle extends AbstractVerticle {
 
     private static final Logger logger = LoggerFactory.getLogger(MainVerticle.class);
-    Dotenv dotenv = Dotenv.load();
+    // Remove Dotenv loading and use system environment variables instead
+    // Dotenv dotenv = Dotenv.load();
 
     @Override
     public void start(Promise<Void> startPromise) {
@@ -50,11 +50,11 @@ public class MainVerticle extends AbstractVerticle {
 
     private void setupJDBCPool() {
         JsonObject config = new JsonObject()
-                .put("DB_HOST", dotenv.get("DB_HOST") != null ? dotenv.get("DB_HOST") : "mariadb")
-                .put("DB_PORT", dotenv.get("DB_PORT") != null ? Integer.parseInt(dotenv.get("DB_PORT")) : 3306)
-                .put("DB_NAME", dotenv.get("DB_NAME") != null ? dotenv.get("DB_NAME") : "simon_game")
-                .put("DB_USER", dotenv.get("DB_USER") != null ? dotenv.get("DB_USER") : "user")
-                .put("DB_PASSWORD", dotenv.get("DB_PASSWORD") != null ? dotenv.get("DB_PASSWORD") : "userpassword");
+                .put("DB_HOST", System.getenv("DB_HOST") != null ? System.getenv("DB_HOST") : "mariadb")
+                .put("DB_PORT", System.getenv("DB_PORT") != null ? Integer.parseInt(System.getenv("DB_PORT")) : 3306)
+                .put("DB_NAME", System.getenv("DB_NAME") != null ? System.getenv("DB_NAME") : "simon_game")
+                .put("DB_USER", System.getenv("DB_USER") != null ? System.getenv("DB_USER") : "user")
+                .put("DB_PASSWORD", System.getenv("DB_PASSWORD") != null ? System.getenv("DB_PASSWORD") : "userpassword");
 
         DatabaseClient.initialize(vertx, config);
     }
