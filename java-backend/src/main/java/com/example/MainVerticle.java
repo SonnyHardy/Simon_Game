@@ -24,7 +24,9 @@ import io.vertx.core.json.JsonObject;
 public class MainVerticle extends AbstractVerticle {
 
     private static final Logger logger = LoggerFactory.getLogger(MainVerticle.class);
-    Dotenv dotenv = Dotenv.load();
+    Dotenv dotenv = Dotenv.configure()
+            .ignoreIfMissing() // Ignore if the .env file is not present
+            .load();
 
     @Override
     public void start(Promise<Void> startPromise) {
