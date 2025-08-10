@@ -10,10 +10,12 @@ import io.vertx.ext.auth.JWTOptions;
 import io.vertx.ext.auth.jwt.JWTAuth;
 import io.vertx.ext.auth.jwt.JWTAuthOptions;
 import io.vertx.ext.auth.PubSecKeyOptions;
+import lombok.extern.slf4j.Slf4j;
 import org.mindrot.jbcrypt.BCrypt;
 
 import java.util.Objects;
 
+@Slf4j
 public class AuthService {
 
     private final UserRepository userRepository;
@@ -78,9 +80,9 @@ public class AuthService {
         }
 
         // Original database logic (commented out for now)
-        /*
         userRepository.getUserByUsernameOrEmail(identifier, ar -> {
             if (ar.failed()) {
+                log.error("User not found: ", ar.cause());
                 resultHandler.handle(Future.failedFuture("Invalid credentials"));
                 return;
             }
@@ -91,6 +93,7 @@ public class AuthService {
             String passwordHash = user.getString("password");
 
             if (passwordHash == null || !BCrypt.checkpw(password, passwordHash)) {
+                log.error("Invalid password for user: {}", username);
                 resultHandler.handle(Future.failedFuture("Invalid credentials"));
                 return;
             }
@@ -111,12 +114,13 @@ public class AuthService {
                     .put("userId", userId)
                     .put("username", username);
 
+            log.info("User {} logged in successfully", username);
+            log.info("Generated tokens: {}", tokens.encodePrettily());
             resultHandler.handle(Future.succeededFuture(tokens));
         });
-        */
         
         // For now, reject all other credentials
-        resultHandler.handle(Future.failedFuture("Invalid credentials"));
+        //resultHandler.handle(Future.failedFuture("Invalid credentials"));
     }
 
     public void refresh(String refreshToken, Handler<AsyncResult<JsonObject>> resultHandler) {
