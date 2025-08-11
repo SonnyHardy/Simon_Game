@@ -64,6 +64,28 @@ public class GameRepository {
                 });
     }
 
+    // Find game by status
+    public void findGameByStatus(GameStatus status, Handler<AsyncResult<JsonObject>> resultHandler) {
+        String sql = "SELECT * FROM games WHERE status = ? LIMIT 1";
+        jdbcPool.preparedQuery(sql)
+                .execute(Tuple.of(status.name()), ar -> {
+                    if (ar.succeeded()) {
+                        JsonObject response = new JsonObject();
+                        if (ar.result().size() > 0) {
+                            JsonObject game = ar.result().iterator().next().toJson();
+                            response.put("gameId", game.getString("id"));
+                            response.put("type", game.getString("type"));
+                            response.put("status", game.getString("status"));
+                            resultHandler.handle(Future.succeededFuture(response));
+                        } else {
+                            resultHandler.handle(Future.failedFuture(new NoSuchElementException("No games found with status: " + status)));
+                        }
+                    } else {
+                        resultHandler.handle(Future.failedFuture(ar.cause()));
+                    }
+                });
+    }
+
 
     // Method to get a game by its ID
     public void getGameById(String gameId, Handler<AsyncResult<JsonObject>> resultHandler) {

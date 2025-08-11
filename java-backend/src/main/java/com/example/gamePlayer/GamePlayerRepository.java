@@ -56,12 +56,13 @@ public class GamePlayerRepository {
                 }));
     }
 
-    public void joinGame(String gameId, String userId, String username, Handler<AsyncResult<JsonObject>> resultHandler) {
+    public void joinGame(String gameId, String userId, String controllerId, String username, Handler<AsyncResult<JsonObject>> resultHandler) {
 
         // Prepare the object GamePlayerModel
         GamePlayerModel gamePlayerModel = GamePlayerModel.builder()
                 .gameId(gameId)
                 .userId(userId)
+                .controllerId(controllerId)
                 .joinedAt(LocalDateTime.now())
                 .build();
 
@@ -71,14 +72,15 @@ public class GamePlayerRepository {
                     gamePlayerModel.setPlayerOrder(order);
 
                     // Prepare the SQL statement
-                    String sql = "INSERT INTO game_players (game_id, user_id, player_order, joined_at) " +
-                            "VALUES (?, ?, ?, ?)";
+                    String sql = "INSERT INTO game_players (game_id, user_id, controller_id, player_order, joined_at) " +
+                            "VALUES (?, ?, ?, ?, ?)";
 
                     // Execute insert query
                     jdbcPool.preparedQuery(sql)
                             .execute(Tuple.of(
                                     gamePlayerModel.getGameId(),
                                     gamePlayerModel.getUserId(),
+                                    gamePlayerModel.getControllerId(),
                                     gamePlayerModel.getPlayerOrder(),
                                     gamePlayerModel.getJoinedAt()
                             ), ar -> {
@@ -86,6 +88,7 @@ public class GamePlayerRepository {
                                     JsonObject response = new JsonObject();
                                     response.put("message", username + " joined the game successfully");
                                     response.put("userId", gamePlayerModel.getUserId());
+                                    response.put("controllerId", gamePlayerModel.getControllerId());
                                     response.put("username", username);
                                     response.put("playerOrder", order);
                                     response.put("gameId", gamePlayerModel.getGameId());

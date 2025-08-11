@@ -30,6 +30,36 @@ public class GameController implements HttpController {
         router.post("/api/games").handler(this::handleCreateGame);
         router.post("/api/games/:gameId/start").handler(this::handleStartGame);
         router.post("/api/games/:gameId/turns").handler(this::handleGameTurns);
+        router.post("/api/games/addPlayer").handler(this::handleAddPlayer);
+    }
+
+    private void handleAddPlayer(RoutingContext ctx) {
+        String username = ctx.body().asJsonObject().getString("username");
+        String password = ctx.body().asJsonObject().getString("password");
+        String controllerId = ctx.body().asJsonObject().getString("controllerId");
+
+        if (username == null || password == null || controllerId == null) {
+            // If username, password or controllerId is null, return a 400 error
+            errorHandler.handleError(400, ctx, "Missing required fields: username, password or controllerId");
+            return;
+        }
+
+        gamePlayerService.addPlayerToGame(username, password, controllerId, res -> {
+            if (res.succeeded()) {
+                JsonObject response = res.result();
+                ctx.response().setStatusCode(201).end(response.encodePrettily());
+                log.debug("Player added successfully with ID: {}", response.getString("playerId"));
+
+                // Publish the player added event to the event bus
+                eventBus.publish("game.player.added", response);
+                log.info("Event published: game.player.added with data: {}", response.encodePrettily());
+
+            } else {
+                log.error("Error adding player: {}", res.cause().getMessage());
+                // Handle the error using the ErrorHandler
+                errorHandler.handleError(res, ctx);
+            }
+        });
     }
 
     private void handleGameTurns(RoutingContext ctx) {

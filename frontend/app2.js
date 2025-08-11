@@ -84,7 +84,7 @@ function handleLoginSubmit(event) {
 }
 
 // Handle register form submission
-function handleRegisterSubmit(event) {
+async function handleRegisterSubmit(event) {
   event.preventDefault();
 
   const username = document.getElementById('register-username').value.trim();
@@ -92,6 +92,7 @@ function handleRegisterSubmit(event) {
   const password = document.getElementById('register-password').value;
   const repeatPassword = document.getElementById('register-repeat-password').value;
 
+  // Client-side validation
   if (!username || !email || !password || !repeatPassword) {
     showModal('Please fill all fields', 'Error', 'error');
     return;
@@ -110,12 +111,48 @@ function handleRegisterSubmit(event) {
     return;
   }
 
-  // Mock registration success
-  showNotification('Account created successfully!', 'success');
+  // Get the submit button to show loading state
+  const submitBtn = registerForm.querySelector('button[type="submit"]');
+  const originalBtnText = submitBtn.textContent;
 
-  // Close modal and clear form
-  registerModal.close();
-  registerForm.reset();
+  try {
+    // Show loading state
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Creating account...';
+    submitBtn.classList.add('loading');
+
+    // Prepare registration data
+    const registrationData = {
+      username,
+      email,
+      password
+    };
+
+    // Make API call using the utility method
+    const result = await api.post('/api/auth/register', registrationData);
+
+    if (result.error) {
+      // Handle registration error
+      showModal(result.error, 'Registration Failed', 'error');
+    } else {
+      // Registration successful
+      showNotification('Account created successfully!', 'success');
+
+      // Close modal and clear form
+      registerModal.close();
+      registerForm.reset();
+    }
+
+  } catch (error) {
+    // Handle unexpected errors
+    console.error('Registration error:', error);
+    showModal('An unexpected error occurred. Please try again.', 'Error', 'error');
+  } finally {
+    // Reset button state
+    submitBtn.disabled = false;
+    submitBtn.textContent = originalBtnText;
+    submitBtn.classList.remove('loading');
+  }
 }
 
 // Add player to lobby table

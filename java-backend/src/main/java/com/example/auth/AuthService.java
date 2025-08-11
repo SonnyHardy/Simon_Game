@@ -30,6 +30,19 @@ public class AuthService {
         this.jwtAuth = JWTAuth.create(vertx, options);
     }
 
+    public AuthService() {
+        this.userRepository = new UserRepository();
+        String jwtSecret = System.getenv("JWT_SECRET");
+        Vertx vertx = Vertx.currentContext() != null ? Vertx.currentContext().owner() : Vertx.vertx();
+
+        JWTAuthOptions options = new JWTAuthOptions()
+                .addPubSecKey(new PubSecKeyOptions()
+                        .setAlgorithm("HS256")
+                        .setBuffer(Objects.requireNonNullElse(jwtSecret, "change-me-super-secret")));
+        this.jwtAuth = JWTAuth.create(vertx, options);
+    }
+
+
     public void register(String username, String email, String password, Handler<AsyncResult<JsonObject>> resultHandler) {
         if (username == null || username.isBlank() || password == null || password.isBlank()) {
             resultHandler.handle(Future.failedFuture("Invalid username or password"));

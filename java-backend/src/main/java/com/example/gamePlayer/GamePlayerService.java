@@ -1,6 +1,10 @@
 package com.example.gamePlayer;
 
+import com.example.auth.AuthService;
 import com.example.game.GameRepository;
+import com.example.game.GameRequest;
+import com.example.game.GameStatus;
+import com.example.game.GameType;
 import com.example.gameTurn.GameTurnModel;
 import com.example.gameTurn.GameTurnRepository;
 import com.example.user.UserRepository;
@@ -12,9 +16,7 @@ import io.vertx.core.json.JsonObject;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Comparator;
-import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.Optional;
 
 @Slf4j
 public class GamePlayerService {
@@ -23,15 +25,17 @@ public class GamePlayerService {
     private final GameRepository gameRepository;
     private final UserRepository userRepository;
     private final GameTurnRepository gameTurnRepository;
+    private final AuthService authService;
 
     public GamePlayerService() {
         this.gamePlayerRepository = new GamePlayerRepository();
         this.gameRepository = new GameRepository();
         this.userRepository = new UserRepository();
         this.gameTurnRepository = new GameTurnRepository();
+        this.authService = new AuthService();
     }
 
-    public void joinGame(String userId, int inviteCode, Handler<AsyncResult<JsonObject>> resultHandler) {
+    public void joinGame(String userId, String controllerId, int inviteCode, Handler<AsyncResult<JsonObject>> resultHandler) {
 
         Future<JsonObject> gameFuture = Future.future(promise -> gameRepository.getGameByInviteCode(inviteCode, promise));
         Future<JsonObject> userFuture = Future.future(promise -> userRepository.getUserById(userId, promise));
@@ -71,7 +75,7 @@ public class GamePlayerService {
 
                                 // Join the game
                                 log.info("User {} is joining game: {}", username, gameId);
-                                return Future.<JsonObject>future(promise -> gamePlayerRepository.joinGame(gameId, userId, username, promise));
+                                return Future.<JsonObject>future(promise -> gamePlayerRepository.joinGame(gameId, userId, controllerId, username, promise));
 
                             });
                 }).onComplete(resultHandler);
@@ -181,4 +185,70 @@ public class GamePlayerService {
             });
     }
 
+    public void addPlayerToGame(String username, String password, String controllerId, Handler<AsyncResult<JsonObject>> resultHandler) {
+        // Login the user
+        authService.login(username, password, loginResult -> {
+            if (loginResult.failed()) {
+                log.error("Login failed for user {}: {}", username, loginResult.cause().getMessage());
+                resultHandler.handle(Future.failedFuture(loginResult.cause()));
+                return;
+            }
+
+            JsonObject tokens = loginResult.result();
+            String userId = tokens.getString("userId");
+            // We check if a game is PENDING
+            gameRepository.findGameByStatus(GameStatus.PENDING, gameRes -> {
+                if (gameRes.failed()) {
+                    log.error("Failed to find a pending game: {}", gameRes.cause().getMessage());
+                    resultHandler.handle(Future.failedFuture(gameRes.cause()));
+                    return;
+                }
+
+                JsonObject game = gameRes.result();
+                if (game == null) {
+                    log.info("No pending games found, creating a new game for user: {}", username);
+                    // Create a new game if no pending games are found
+                    GameRequest gameRequest = new GameRequest(userId, GameType.MULTIPLAYER);
+                    gameRepository.createGame(gameRequest, createGameRes -> {
+                        if (createGameRes.failed()) {
+                            log.error("Failed to create a new game: {}", createGameRes.cause().getMessage());
+                            resultHandler.handle(Future.failedFuture(createGameRes.cause()));
+
+                        } else {
+                            JsonObject newGame = createGameRes.result();
+                            log.info("New game created successfully: {}", newGame.encodePrettily());
+
+                            // Join the existing pending game
+                            joinGame(userId, controllerId, newGame.getInteger("inviteCode"), joinResult -> {
+                                if (joinResult.failed()) {
+                                    log.error("Failed to join existing game: {}", joinResult.cause().getMessage());
+                                    resultHandler.handle(Future.failedFuture(joinResult.cause()));
+                                } else {
+                                    // Successfully joined the game
+                                    JsonObject joinedGame = joinResult.result();
+                                    log.info("Successfully joined existing game: {}", joinedGame.encodePrettily());
+                                    resultHandler.handle(Future.succeededFuture(tokens));
+                                }
+                            });
+                        }
+                    });
+
+                } else {
+                    // Join the existing pending game
+                    joinGame(userId, controllerId, game.getInteger("inviteCode"), joinResult -> {
+                        if (joinResult.failed()) {
+                            log.error("Failed to join existing game: {}", joinResult.cause().getMessage());
+                            resultHandler.handle(Future.failedFuture(joinResult.cause()));
+                        } else {
+                            // Successfully joined the game
+                            JsonObject joinedGame = joinResult.result();
+                            log.info("Successfully joined existing game: {}", joinedGame.encodePrettily());
+                            resultHandler.handle(Future.succeededFuture(tokens));
+                        }
+                    });
+                }
+            });
+
+        });
+    }
 }
