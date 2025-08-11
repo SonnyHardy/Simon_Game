@@ -11,56 +11,6 @@ document
     window.open(url, "Webcontroller", "resizable,height=720,width=520");
   });
 
-document
-    .getElementById("create-form")
-    .addEventListener("submit", function (event) {
-        event.preventDefault();
-        const message = document.getElementById("create-message").value;
-
-        fetch("/api/objects", {
-            method: "POST",
-            headers: {
-                "Content-Type": "text/plain",
-            },
-            body: message,
-        })
-            .then((response) => response.text())
-            .then((data) => alert(data))
-            .catch((error) => console.error("Error:", error));
-    });
-
-document
-    .getElementById("update-form")
-    .addEventListener("submit", function (event) {
-        event.preventDefault();
-        const id = document.getElementById("update-id").value;
-        const message = document.getElementById("update-message").value;
-
-        fetch(`/api/objects/${id}`, {
-            method: "PUT",
-            headers: {
-                "Content-Type": "text/plain",
-            },
-            body: message,
-        })
-            .then((response) => response.text())
-            .then((data) => alert(data))
-            .catch((error) => console.error("Error:", error));
-    });
-
-document
-    .getElementById("delete-form")
-    .addEventListener("submit", function (event) {
-        event.preventDefault();
-        const id = document.getElementById("delete-id").value;
-
-        fetch(`/api/objects/${id}`, {
-            method: "DELETE",
-        })
-            .then((response) => response.text())
-            .then((data) => alert(data))
-            .catch((error) => console.error("Error:", error));
-    });
 
 (() => {
    const API_BASE = ""; // use NGINX proxy: relative /api
