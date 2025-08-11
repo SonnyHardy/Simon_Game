@@ -54,7 +54,7 @@ public class GameRepository {
                         response.put("message", "Game created successfully");
                         response.put("gameId", gameModel.getId());
                         if (gameRequest.type() == GameType.MULTIPLAYER) {
-                            response.put("inviteCode", String.valueOf(gameModel.getInviteCode()));
+                            response.put("inviteCode", gameModel.getInviteCode());
                         }
 
                         resultHandler.handle(Future.succeededFuture(response));
@@ -76,10 +76,10 @@ public class GameRepository {
                             response.put("gameId", game.getString("id"));
                             response.put("type", game.getString("type"));
                             response.put("status", game.getString("status"));
+                            response.put("inviteCode", game.getInteger("invite_code"));
                             resultHandler.handle(Future.succeededFuture(response));
-                        } else {
-                            resultHandler.handle(Future.failedFuture(new NoSuchElementException("No games found with status: " + status)));
                         }
+                        resultHandler.handle(Future.succeededFuture(response));
                     } else {
                         resultHandler.handle(Future.failedFuture(ar.cause()));
                     }

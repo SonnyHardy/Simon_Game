@@ -13,6 +13,7 @@ import io.vertx.ext.auth.PubSecKeyOptions;
 import lombok.extern.slf4j.Slf4j;
 import org.mindrot.jbcrypt.BCrypt;
 
+import java.util.NoSuchElementException;
 import java.util.Objects;
 
 @Slf4j
@@ -63,7 +64,7 @@ public class AuthService {
 
     public void login(String identifier, String password, Handler<AsyncResult<JsonObject>> resultHandler) {
         if (identifier == null || password == null) {
-            resultHandler.handle(Future.failedFuture("Missing credentials"));
+            resultHandler.handle(Future.failedFuture(new IllegalArgumentException("Invalid identifier or password")));
             return;
         }
 
@@ -96,7 +97,7 @@ public class AuthService {
         userRepository.getUserByUsernameOrEmail(identifier, ar -> {
             if (ar.failed()) {
                 log.error("User not found: ", ar.cause());
-                resultHandler.handle(Future.failedFuture("Invalid credentials"));
+                resultHandler.handle(Future.failedFuture(new NoSuchElementException("User not found")));
                 return;
             }
 
@@ -107,7 +108,7 @@ public class AuthService {
 
             if (passwordHash == null || !BCrypt.checkpw(password, passwordHash)) {
                 log.error("Invalid password for user: {}", username);
-                resultHandler.handle(Future.failedFuture("Invalid credentials"));
+                resultHandler.handle(Future.failedFuture(new IllegalArgumentException("Invalid identifier or password")));
                 return;
             }
 
@@ -138,13 +139,13 @@ public class AuthService {
 
     public void refresh(String refreshToken, Handler<AsyncResult<JsonObject>> resultHandler) {
         if (refreshToken == null || refreshToken.isBlank()) {
-            resultHandler.handle(Future.failedFuture("Missing refresh token"));
+            resultHandler.handle(Future.failedFuture(new IllegalArgumentException("Invalid refresh token")));
             return;
         }
 
         jwtAuth.authenticate(new JsonObject().put("token", refreshToken), authn -> {
             if (authn.failed()) {
-                resultHandler.handle(Future.failedFuture("Invalid refresh token"));
+                resultHandler.handle(Future.failedFuture(new IllegalArgumentException("Invalid refresh token")));
                 return;
             }
             String userId = authn.result().principal().getString("sub");

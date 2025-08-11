@@ -66,42 +66,72 @@ public class GamePlayerRepository {
                 .joinedAt(LocalDateTime.now())
                 .build();
 
-        // Next player order
-        Future.<Integer>future(promise -> getNextPlayerOrder(gameId, promise))
-                .onSuccess(order -> {
-                    gamePlayerModel.setPlayerOrder(order);
+        // Requête atomique pour éviter les race conditions
+        String checkAndInsertSql = """
+            INSERT INTO game_players (game_id, user_id, controller_id, player_order, joined_at) 
+            SELECT ?, ?, ?, COALESCE(MAX(gp.player_order), 0) + 1, ?
+            FROM games g
+            LEFT JOIN game_players gp ON g.id = gp.game_id
+            WHERE g.id = ? 
+            AND NOT EXISTS (
+                SELECT 1 FROM game_players 
+                WHERE game_id = ? AND user_id = ?
+            )
+            GROUP BY g.id
+        """;
 
-                    // Prepare the SQL statement
-                    String sql = "INSERT INTO game_players (game_id, user_id, controller_id, player_order, joined_at) " +
-                            "VALUES (?, ?, ?, ?, ?)";
+        // Execute insert query
+        jdbcPool.preparedQuery(checkAndInsertSql)
+                .execute(Tuple.of(
+                        gamePlayerModel.getGameId(), gamePlayerModel.getUserId(), gamePlayerModel.getControllerId(), LocalDateTime.now(),
+                        gamePlayerModel.getGameId(),
+                        gamePlayerModel.getGameId(), gamePlayerModel.getUserId()
+                ), ar -> {
+                    if (ar.succeeded()) {
+                        if (ar.result().rowCount() > 0) {
+                            // Successfully inserted - get the player order that was assigned
+                            String getOrderSql = "SELECT player_order FROM game_players WHERE game_id = ? AND user_id = ?";
 
-                    // Execute insert query
-                    jdbcPool.preparedQuery(sql)
-                            .execute(Tuple.of(
-                                    gamePlayerModel.getGameId(),
-                                    gamePlayerModel.getUserId(),
-                                    gamePlayerModel.getControllerId(),
-                                    gamePlayerModel.getPlayerOrder(),
-                                    gamePlayerModel.getJoinedAt()
-                            ), ar -> {
-                                if (ar.succeeded()) {
-                                    JsonObject response = new JsonObject();
-                                    response.put("message", username + " joined the game successfully");
-                                    response.put("userId", gamePlayerModel.getUserId());
-                                    response.put("controllerId", gamePlayerModel.getControllerId());
-                                    response.put("username", username);
-                                    response.put("playerOrder", order);
-                                    response.put("gameId", gamePlayerModel.getGameId());
-                                    resultHandler.handle(Future.succeededFuture(response));
-                                } else {
-                                    resultHandler.handle(Future.failedFuture(ar.cause()));
-                                }
-                            });
-                })
-                .onFailure(err -> {
-                    log.error("Failed to get next player order for game {}: {}", gameId, err.getMessage());
+                            jdbcPool.preparedQuery(getOrderSql)
+                                    .execute(Tuple.of(gameId, userId), orderAr -> {
+                                        if (orderAr.succeeded() && orderAr.result().size() > 0) {
+                                            int playerOrder = orderAr.result().iterator().next().getInteger("player_order");
+
+                                            JsonObject response = new JsonObject();
+                                            response.put("message", username + " joined the game successfully");
+                                            response.put("userId", userId);
+                                            response.put("controllerId", controllerId);
+                                            response.put("username", username);
+                                            response.put("playerOrder", playerOrder);
+                                            response.put("status", GamePlayerStatus.NOT_READY.name());
+                                            response.put("gameId", gameId);
+
+                                            log.info("Player {} successfully joined game {} with order {}", username, gameId, playerOrder);
+                                            resultHandler.handle(Future.succeededFuture(response));
+                                        } else {
+                                            resultHandler.handle(Future.failedFuture(new RuntimeException("Failed to retrieve player order after insertion")));
+                                        }
+                                    });
+                        } else {
+                            // No rows inserted - player already exists
+                            // ✅ Utiliser un type d'exception spécifique pour les doublons
+                            String errorMsg = username + " is already in game: " + gameId;
+                            log.warn("Attempted duplicate join: {}", errorMsg);
+                            resultHandler.handle(Future.failedFuture(new IllegalArgumentException(errorMsg)));
+                        }
+                    } else {
+                        // ✅ Gérer spécifiquement les erreurs de contrainte
+                        String errorMessage = ar.cause().getMessage();
+                        if (errorMessage.contains("Duplicate entry") || errorMessage.contains("PRIMARY")) {
+                            String duplicateMsg = username + " is already in game: " + gameId;
+                            log.warn("Database constraint violation - duplicate join attempt: {}", duplicateMsg);
+                            resultHandler.handle(Future.failedFuture(new IllegalArgumentException(duplicateMsg)));
+                        } else {
+                            log.error("Database error during join for player {} in game {}: {}", username, gameId, errorMessage);
+                            resultHandler.handle(Future.failedFuture(ar.cause()));
+                        }
+                    }
                 });
-
     }
 
     public void isPlayerInGame(String gameId, String userId, Handler<AsyncResult<Boolean>> resultHandler) {
@@ -127,9 +157,30 @@ public class GamePlayerRepository {
         jdbcPool.preparedQuery(sql)
                 .execute(Tuple.of(gameId), ar -> {
                     if (ar.succeeded()) {
-                        int nextOrder = ar.result().iterator().next().getInteger("max_order") + 1;
-                        resultHandler.handle(Future.succeededFuture(nextOrder));
+                        try {
+                            // ✅ Vérifier que le résultat n'est pas vide
+                            if (ar.result().size() == 0) {
+                                log.warn("No result returned for getNextPlayerOrder with gameId: {}", gameId);
+                                resultHandler.handle(Future.succeededFuture(1)); // Premier joueur
+                                return;
+                            }
+
+                            Row row = ar.result().iterator().next();
+                            Integer maxOrder = row.getInteger("max_order");
+
+                            // ✅ Gérer le cas où max_order est null
+                            int nextOrder = (maxOrder != null ? maxOrder : 0) + 1;
+
+                            log.debug("Next player order for game {}: {}", gameId, nextOrder);
+                            resultHandler.handle(Future.succeededFuture(nextOrder));
+
+                        } catch (Exception e) {
+                            log.error("Error processing getNextPlayerOrder result for game {}: {}", gameId, e.getMessage(), e);
+                            resultHandler.handle(Future.failedFuture(e));
+                        }
+
                     } else {
+                        log.error("Failed to get next player order for game {}: {}", gameId, ar.cause().getMessage());
                         resultHandler.handle(Future.failedFuture(ar.cause()));
                     }
                 });

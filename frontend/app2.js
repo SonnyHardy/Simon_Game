@@ -54,33 +54,83 @@ function setupEventListeners() {
 }
 
 // Handle login form submission
-function handleLoginSubmit(event) {
+async function handleLoginSubmit(event) {
   event.preventDefault();
 
   const username = document.getElementById('username').value.trim();
   const password = document.getElementById('password').value;
   const controllerId = document.getElementById('controller-select').value;
 
-  if (!username) {
-    showModal('Please enter a username', 'Error', 'error');
+  // Client-side validation
+  if (!username || !password) {
+    showModal('Please enter both username and password', 'Error', 'error');
     return;
   }
 
-  // Check if player already exists
+  // Check if username already exists in the Game Lobby
   const existingPlayer = players.find(player => player.name === username);
   if (existingPlayer) {
-    showModal('Player already in lobby!', 'Warning', 'warning');
+    showModal(`Player "${username}" is already in the lobby!`, 'Player Already Exists', 'warning');
     return;
   }
 
-  // Add player to lobby
-  addPlayerToLobby(username, controllerId);
+  // Get the submit button to show loading state
+  const submitBtn = loginForm.querySelector('button[type="submit"]');
+  const originalBtnText = submitBtn.textContent;
 
-  // Clear form
-  loginForm.reset();
+  try {
+    // Show loading state
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Adding player...';
+    submitBtn.classList.add('loading');
 
-  // Show success message
-  showNotification('Player added to lobby successfully!', 'success');
+    // Prepare player data for API
+    const playerData = {
+      username: username,
+      password: password,
+      controllerId: controllerId
+    };
+
+    // Make API call to add player to lobby
+    const result = await api.post('/api/games/addPlayer', playerData);
+
+    if (result.error) {
+      // Handle API error
+      showModal(result.error, 'Login Failed', 'error');
+    } else {
+      // Success - add player to local list for UI update
+      const responseData = result.data;
+
+      // Extract status from API response (default to 'waiting' if not provided)
+      const playerStatus = responseData.status || 'NOT_READY';
+
+      addPlayerToLobby(
+        responseData.username || username, 
+        responseData.controllerId || controllerId,
+        responseData.userId,
+        responseData.playerOrder,
+        playerStatus
+      );
+
+      // Clear form
+      loginForm.reset();
+
+      // Show success message
+      showNotification('Player added to lobby successfully!', 'success');
+
+      console.log('Player added:', responseData);
+    }
+
+  } catch (error) {
+    // Handle unexpected errors
+    console.error('Add player error:', error);
+    showModal('An unexpected error occurred. Please try again.', 'Error', 'error');
+  } finally {
+    // Reset button state
+    submitBtn.disabled = false;
+    submitBtn.textContent = originalBtnText;
+    submitBtn.classList.remove('loading');
+  }
 }
 
 // Handle register form submission
@@ -156,16 +206,28 @@ async function handleRegisterSubmit(event) {
 }
 
 // Add player to lobby table
-function addPlayerToLobby(username, controllerId) {
+function addPlayerToLobby(username, controllerId, userId = null, playerOrder = null, status = 'waiting') {
+  // Check if player already exists locally (prevent duplicates)
+  const existingPlayer = players.find(player => 
+    player.name === username || player.userId === userId
+  );
+
+  if (existingPlayer) {
+    showModal('Player already in lobby!', 'Warning', 'warning');
+    return;
+  }
+
   playerCounter++;
 
   const player = {
     id: playerCounter,
+    userId: userId || `local-${playerCounter}`,
     name: username,
     controllerId: controllerId,
-    status: 'waiting',
+    status: status,
     round: 0,
-    totalTime: '0:00'
+    totalTime: '0:00',
+    playerOrder: playerOrder || playerCounter
   };
 
   players.push(player);

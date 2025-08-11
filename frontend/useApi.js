@@ -50,7 +50,7 @@ async function useApi(url, options = {}) {
             try {
                 // Try to parse error as JSON first
                 const errorData = await response.json();
-                errorMessage = errorData.message || errorData.error || `HTTP ${response.status}: ${response.statusText}`;
+                errorMessage = errorData.errorMsg || errorData.message || errorData.error || `HTTP ${response.status}: ${response.statusText}`;
             } catch {
                 // Fallback to text if JSON parsing fails
                 try {

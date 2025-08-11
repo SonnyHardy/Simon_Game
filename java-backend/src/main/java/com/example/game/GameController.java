@@ -11,6 +11,9 @@ import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
 @Slf4j
 public class GameController implements HttpController {
 
@@ -18,6 +21,9 @@ public class GameController implements HttpController {
     private final EventBus eventBus;
     private final ErrorHandler errorHandler = new ErrorHandler();
     private final GamePlayerService gamePlayerService;
+
+    // Map pour tracking des requêtes en cours
+    private final Set<String> processingRequests = ConcurrentHashMap.newKeySet();
 
     public GameController(Vertx vertx) {
         this.eventBus = vertx.eventBus();
@@ -44,20 +50,36 @@ public class GameController implements HttpController {
             return;
         }
 
+        // Créer une clé unique pour cette requête
+        String requestKey = username + "|" + controllerId;
+
+        // Vérifier si une requête identique est déjà en cours
+        if (!processingRequests.add(requestKey)) {
+            log.warn("Duplicate request detected for user: {} with controller: {}", username, controllerId);
+            ctx.response()
+                    .setStatusCode(429) // Too Many Requests
+                    .end(new JsonObject().put("error", "Request already in progress").encodePrettily());
+            return;
+        }
+
         gamePlayerService.addPlayerToGame(username, password, controllerId, res -> {
-            if (res.succeeded()) {
-                JsonObject response = res.result();
-                ctx.response().setStatusCode(201).end(response.encodePrettily());
-                log.debug("Player added successfully with ID: {}", response.getString("playerId"));
+            try {
+                if (res.succeeded()) {
+                    JsonObject response = res.result();
+                    ctx.response().setStatusCode(201).end(response.encodePrettily());
+                    log.debug("Player added successfully: {}", response.encodePrettily());
 
-                // Publish the player added event to the event bus
-                eventBus.publish("game.player.added", response);
-                log.info("Event published: game.player.added with data: {}", response.encodePrettily());
+                    // Publish the player added event to the event bus
+                    //eventBus.publish("game.player.added", response);
+                    //log.info("Event published: game.player.added with data: {}", response.encodePrettily());
 
-            } else {
-                log.error("Error adding player: {}", res.cause().getMessage());
-                // Handle the error using the ErrorHandler
-                errorHandler.handleError(res, ctx);
+                } else {
+                    log.error("Error adding player: {}", res.cause().getMessage());
+                    // Handle the error using the ErrorHandler
+                    errorHandler.handleError(res, ctx);
+                }
+            }finally {
+                processingRequests.remove(requestKey); // Retirer la clé de la requête en cours
             }
         });
     }
