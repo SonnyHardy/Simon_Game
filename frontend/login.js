@@ -6,6 +6,64 @@
   const api = (path, init={}) =>
     fetch(path, { headers: { 'Content-Type':'application/json' }, credentials: 'include', ...init });
 
+  // Function to show lobby content when logged in
+  const showLobbyContent = () => {
+    // Show all action buttons
+    document.getElementById('btn-refresh')?.setAttribute('style', '');
+    document.getElementById('btn-start')?.setAttribute('style', '');
+    document.getElementById('btn-show-highscore')?.setAttribute('style', '');
+    document.getElementById('btn-open-controller')?.setAttribute('style', '');
+    document.getElementById('btn-logout')?.setAttribute('style', '');
+    
+    // Update lobby table to show loading
+    const lobbyBody = document.getElementById('lobby-body');
+    if (lobbyBody) {
+      lobbyBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Loading…</td></tr>';
+    }
+    
+    // Force refresh of the lobby table
+    const evt = new Event('click');
+    document.getElementById('btn-refresh')?.dispatchEvent(evt);
+  };
+
+  // Function to hide lobby content when logged out
+  const hideLobbyContent = () => {
+    // Hide all action buttons
+    document.getElementById('btn-refresh')?.setAttribute('style', 'display:none');
+    document.getElementById('btn-start')?.setAttribute('style', 'display:none');
+    document.getElementById('btn-show-highscore')?.setAttribute('style', 'display:none');
+    document.getElementById('btn-open-controller')?.setAttribute('style', 'display:none');
+    document.getElementById('btn-logout')?.setAttribute('style', 'display:none');
+    
+    // Update lobby table to show login message
+    const lobbyBody = document.getElementById('lobby-body');
+    if (lobbyBody) {
+      lobbyBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Please login to see the game lobby</td></tr>';
+    }
+    
+    // Clear game meta info
+    document.getElementById('game-id')?.textContent = '';
+    document.getElementById('game-status')?.textContent = '';
+    document.getElementById('current-round')?.textContent = '';
+  };
+
+  // Check if user is already logged in on page load
+  const checkExistingSession = async () => {
+    const gameId = document.body.dataset.gameId || localStorage.getItem('gameId');
+    const userId = document.body.dataset.userId || localStorage.getItem('userId');
+    
+    if (gameId && userId) {
+      // User is already logged in, show lobby content
+      showLobbyContent();
+    } else {
+      // User is not logged in, hide lobby content
+      hideLobbyContent();
+    }
+  };
+
+  // Call this function on page load
+  checkExistingSession();
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
 
@@ -63,14 +121,47 @@
                   '_blank','width=520,height=720');
     }
 
-    // 6) Show lobby, hide login
-    document.getElementById('login-section')?.setAttribute('style','display:none');
-    document.getElementById('lobby-section')?.setAttribute('style','');
-
-    // 7) Force refresh of the lobby table
-    const evt = new Event('click');
-    document.getElementById('btn-refresh')?.dispatchEvent(evt);
+    // 6) Show lobby content (both sections remain visible)
+    showLobbyContent();
+    
+    // 7) Clear the form
+    form.reset();
   });
+
+  // Add logout functionality
+  const logoutBtn = document.getElementById('btn-logout');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', () => {
+      // Clear stored data
+      localStorage.removeItem('gameId');
+      localStorage.removeItem('userId');
+      document.body.removeAttribute('data-game-id');
+      document.body.removeAttribute('data-user-id');
+      
+      // Hide lobby content
+      hideLobbyContent();
+      
+      // Clear the login form
+      form.reset();
+    });
+  }
+
+  // Add Start Game functionality - opens web controller
+  const startGameBtn = document.getElementById('btn-start');
+  if (startGameBtn) {
+    startGameBtn.addEventListener('click', () => {
+      const gameId = document.body.dataset.gameId || localStorage.getItem('gameId');
+      const userId = document.body.dataset.userId || localStorage.getItem('userId');
+      
+      if (gameId && userId) {
+        const controllerId = `web-${Math.random().toString(36).slice(2,8)}`;
+        window.open(`controller/controller.html?gameId=${encodeURIComponent(gameId)}&userId=${encodeURIComponent(userId)}&controllerId=${encodeURIComponent(controllerId)}`,
+                    '_blank', 'width=520,height=720');
+      } else {
+        alert('Please login first to start the game');
+      }
+    });
+  }
 })();
 
 

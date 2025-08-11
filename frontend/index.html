@@ -37,10 +37,6 @@
           <input type="password" class="form-control" id="password" placeholder="Please enter your password" required />
         </div>
         <div class="mb-3">
-          <label for="email" class="form-label">Email (optional):</label>
-          <input type="email" class="form-control" id="email" placeholder="Please enter your email (optional)" />
-        </div>
-        <div class="mb-3">
           <label for="controller" class="form-label">Select controller:</label>
           <select id="controller" class="form-select">
             <option value="">Choose...</option>
@@ -54,12 +50,11 @@
 
       <div class="mt-3 text-center">
         <p>Don't have an account yet? <a href="#" data-bs-toggle="modal" data-bs-target="#registrationModal">Register here!</a></p>
-        <p>Would you like to link your account to an RFID card? <a href="#">Then click here!</a></p>
       </div>
     </div>
 
     <!-- Right Side: Game Lobby -->
-    <div class="col-md-6" id="lobby-section" style="display:none">
+    <div class="col-md-6" id="lobby-section">
       <section class="p-3 border rounded h-100">
         <header class="mb-3">
           <h1 class="h4 mb-2">Game Lobby</h1>
@@ -83,17 +78,17 @@
               </tr>
               </thead>
               <tbody id="lobby-body">
-              <tr><td colspan="5" class="text-center text-muted">Loading…</td></tr>
+              <tr><td colspan="5" class="text-center text-muted">Please login to see the game lobby</td></tr>
               </tbody>
             </table>
           </section>
 
-          <section class="actions d-flex gap-2">
-            <button id="btn-refresh" class="btn thm-green">Refresh</button>
-            <button id="btn-start" class="btn thm-green">Start Game</button>
-            <button id="btn-show-highscore" class="btn thm-green">Show Highscore</button>
-            <button id="btn-open-controller" class="btn thm-green">Open Web Controller</button>
-            <button id="btn-logout" class="btn btn-outline-danger">Logout</button>
+          <section class="actions d-flex gap-2 flex-wrap">
+            <button id="btn-refresh" class="btn thm-green" style="display:none">Refresh</button>
+            <button id="btn-start" class="btn thm-green" style="display:none">Start Game</button>
+            <button id="btn-show-highscore" class="btn thm-green" style="display:none">Show Highscore</button>
+            <button id="btn-open-controller" class="btn thm-green" style="display:none">Open Web Controller</button>
+            <button id="btn-logout" class="btn btn-outline-danger" style="display:none">Logout</button>
           </section>
         </main>
       </section>
