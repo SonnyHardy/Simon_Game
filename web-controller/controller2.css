@@ -286,7 +286,8 @@ body {
 
     .buttons-grid {
         gap: 0;
-        max-width: 220px;
+        grid-template-columns: 110px 110px;
+        width: 220px;
     }
 }
 
@@ -302,7 +303,8 @@ body {
     }
 
     .buttons-grid {
-        max-width: 180px;
+        grid-template-columns: 90px 90px;
+        width: 180px;
     }
 
     .instructions-card,

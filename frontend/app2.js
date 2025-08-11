@@ -90,9 +90,16 @@ function handleRegisterSubmit(event) {
   const username = document.getElementById('register-username').value.trim();
   const email = document.getElementById('register-email').value.trim();
   const password = document.getElementById('register-password').value;
+  const repeatPassword = document.getElementById('register-repeat-password').value;
 
-  if (!username || !email || !password) {
+  if (!username || !email || !password || !repeatPassword) {
     showModal('Please fill all fields', 'Error', 'error');
+    return;
+  }
+
+  // Check if passwords match
+  if (password !== repeatPassword) {
+    showModal('Passwords do not match', 'Error', 'error');
     return;
   }
 
