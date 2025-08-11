@@ -26,6 +26,17 @@ const redBtn = document.getElementById('red-btn');
 const yellowBtn = document.getElementById('yellow-btn');
 const blueBtn = document.getElementById('blue-btn');
 
+// Audio context for sound generation
+let audioContext = null;
+
+// Sound frequencies for each button
+const buttonSounds = {
+    'ready': 523.25,     // C5 - Green button
+    'not-ready': 293.66, // D4 - Red button  
+    'yellow': 659.25,    // E5 - Yellow button
+    'blue': 415.30       // G#4 - Blue button
+};
+
 // Initialize controller
 document.addEventListener('DOMContentLoaded', function() {
     initializeController();
@@ -44,10 +55,61 @@ function generateControllerId() {
     return result;
 }
 
+// Initialize audio context
+function initializeAudio() {
+    try {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        console.log('Audio context initialized successfully');
+    } catch (error) {
+        console.warn('Web Audio API not supported:', error);
+    }
+}
+
+// Play sound for button press
+function playButtonSound(action) {
+    if (!audioContext) return;
+
+    try {
+        // Resume audio context if it's suspended (required for user interaction)
+        if (audioContext.state === 'suspended') {
+            audioContext.resume();
+        }
+
+        const frequency = buttonSounds[action];
+        if (!frequency) return;
+
+        // Create oscillator for the tone
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+
+        // Connect oscillator to gain node to audio destination
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+
+        // Set frequency and waveform
+        oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
+        oscillator.type = 'sine'; // Smooth sine wave tone
+
+        // Set volume envelope (attack and decay)
+        const currentTime = audioContext.currentTime;
+        gainNode.gain.setValueAtTime(0, currentTime);
+        gainNode.gain.linearRampToValueAtTime(0.3, currentTime + 0.01); // Quick attack
+        gainNode.gain.exponentialRampToValueAtTime(0.001, currentTime + 0.3); // Decay
+
+        // Start and stop the oscillator
+        oscillator.start(currentTime);
+        oscillator.stop(currentTime + 0.3);
+
+    } catch (error) {
+        console.warn('Error playing sound:', error);
+    }
+}
+
 // Initialize controller
 function initializeController() {
     gameState.controllerId = generateControllerId();
     controllerIdElement.textContent = gameState.controllerId;
+    initializeAudio();
     console.log(`Controller initialized with ID: ${gameState.controllerId}`);
 }
 
@@ -62,6 +124,9 @@ function setupEventListeners() {
 // Handle button clicks
 function handleButtonClick(action) {
     console.log(`Button clicked: ${action}`);
+
+    // Play sound for button press
+    playButtonSound(action);
 
     switch(action) {
         case 'ready':
@@ -226,3 +291,4 @@ window.setControllerState = (newState) => {
 
 console.log('Controller loaded successfully!');
 console.log('Keyboard shortcuts: G (Green/Ready), R (Red/Not Ready), Y (Yellow), B (Blue)');
+console.log('Each button plays a unique sound when pressed!');
