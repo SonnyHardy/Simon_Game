@@ -67,7 +67,7 @@ public class GameService {
                 log.info("Game ID: {}", gameId[0]);
 
                 // join the game after creation
-                gamePlayerRepository.joinGame(gameId[0], gameRequest.hostId(), username[0], resp -> {
+                gamePlayerRepository.joinGame(gameId[0], gameRequest.hostId(), "Web-controller", username[0], resp -> {
                     if (resp.failed()) resultHandler.handle(Future.failedFuture(resp.cause()));
                 });
 
@@ -119,6 +119,7 @@ public class GameService {
             }
         });
     }
+
 
     public void handleGameTurn(String gameId, GameTurnRequest turnRequest, Handler<AsyncResult<JsonObject>> resultHandler) {
         // Validate gameId

@@ -104,7 +104,7 @@ public class GamePlayerController implements HttpController {
 
         int inviteCodeInt = Integer.parseInt(inviteCode);
 
-        gamePlayerService.joinGame(userId, inviteCodeInt, res -> {
+        gamePlayerService.joinGame(userId, "Web-controller", inviteCodeInt, res -> {
             if (res.succeeded()) {
                 ctx.response().setStatusCode(200).end(res.result().encodePrettily());
                 log.debug("Player {} joined game {}", userId, res.result().getString("gameId"));
