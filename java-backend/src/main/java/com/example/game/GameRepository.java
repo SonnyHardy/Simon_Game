@@ -54,9 +54,31 @@ public class GameRepository {
                         response.put("message", "Game created successfully");
                         response.put("gameId", gameModel.getId());
                         if (gameRequest.type() == GameType.MULTIPLAYER) {
-                            response.put("inviteCode", String.valueOf(gameModel.getInviteCode()));
+                            response.put("inviteCode", gameModel.getInviteCode());
                         }
 
+                        resultHandler.handle(Future.succeededFuture(response));
+                    } else {
+                        resultHandler.handle(Future.failedFuture(ar.cause()));
+                    }
+                });
+    }
+
+    // Find game by status
+    public void findGameByStatus(GameStatus status, Handler<AsyncResult<JsonObject>> resultHandler) {
+        String sql = "SELECT * FROM games WHERE status = ? LIMIT 1";
+        jdbcPool.preparedQuery(sql)
+                .execute(Tuple.of(status.name()), ar -> {
+                    if (ar.succeeded()) {
+                        JsonObject response = new JsonObject();
+                        if (ar.result().size() > 0) {
+                            JsonObject game = ar.result().iterator().next().toJson();
+                            response.put("gameId", game.getString("id"));
+                            response.put("type", game.getString("type"));
+                            response.put("status", game.getString("status"));
+                            response.put("inviteCode", game.getInteger("invite_code"));
+                            resultHandler.handle(Future.succeededFuture(response));
+                        }
                         resultHandler.handle(Future.succeededFuture(response));
                     } else {
                         resultHandler.handle(Future.failedFuture(ar.cause()));

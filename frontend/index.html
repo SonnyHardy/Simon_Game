@@ -1,356 +1,181 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Simon Game API Test & MQTT Testing</title>
-  <link
-          href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css"
-          rel="stylesheet"
-  />
-  <link rel="stylesheet" href="style.css" />
-  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
-  <script defer src="./app.js"></script>
-  <script defer src="./mqtt-testing.js"></script>
-  <script defer src="./login.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simon Game - Minimal Interface</title>
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="stylesheet" href="styles.css">
 </head>
-<body data-game-id="c7ea9d15-7379-11f0-97e3-06c4bf86fa8e" data-user-id="0d22fe0c-1a83-446d-8939-6c59aa409996">
-<!--Mainpage-->
-<div class="container mt-5">
-  <h1 class="text-center thm-dark-green p-3">Mainpage - THM * Simon Game</h1>
-  <div class="row">
-    <!-- Left Side: Login -->
-    <div class="col-md-6" id="login-section">
-      <div class="text-center mb-4">
-        <img src="simon_favicon.ico" alt="THM Simon Logo" width="150" />
-        <h2 class="mt-3">THM x Simon Game</h2>
-        <p><em>Informatics Project SoSe25</em></p>
-      </div>
 
-      <form id="login-form">
-        <div class="mb-3">
-          <label for="username" class="form-label">Username:</label>
-          <input type="text" class="form-control" id="username" placeholder="Please enter your username" required />
-        </div>
-        <div class="mb-3">
-          <label for="password" class="form-label">Password:</label>
-          <input type="password" class="form-control" id="password" placeholder="Please enter your password" required />
-        </div>
-        <div class="mb-3">
-          <label for="controller" class="form-label">Select controller:</label>
-          <select id="controller" class="form-select">
-            <option value="">Choose...</option>
-            <option value="web">Webcontroller</option>
-            <option value="controller1">Controller 1</option>
-            <option value="controller2">Controller 2</option>
-          </select>
-        </div>
-        <button type="submit" id="btn-login" class="btn thm-green">Login</button>
-      </form>
-
-      <div class="mt-3 text-center">
-        <p>Don't have an account yet? <a href="#" data-bs-toggle="modal" data-bs-target="#registrationModal">Register here!</a></p>
-      </div>
+<body class="min-h-screen">
+  <div class="container mx-auto px-4 py-8">
+    <div class="text-center mb-8">
+      <img src="simon_favicon.ico" alt="THM Simon Logo" class="mx-auto mb-4 w-24 h-24">
+      <h1 class="text-4xl font-bold text-gray-800 mb-2">THM x Simon Game</h1>
+      <p class="text-lg text-gray-600 italic">Informatik-Projekt SoSe25</p>
     </div>
 
-    <!-- Right Side: Game Lobby -->
-    <div class="col-md-6" id="lobby-section">
-      <section class="p-3 border rounded h-100">
-        <header class="mb-3">
-          <h1 class="h4 mb-2">Game Lobby</h1>
-          <div id="game-meta" class="d-flex gap-2 flex-wrap">
-            <span id="game-id" class="fw-semibold"></span>
-            <span id="game-status" class="badge bg-secondary"></span>
-            <span id="current-round" class="text-muted"></span>
-          </div>
-        </header>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 max-w-6xl mx-auto">
+      <!-- Login Card -->
+      <div class="card bg-base-100 shadow-xl fade-in">
+        <div class="card-body">
+          <h2 class="card-title text-2xl mb-6">Login</h2>
 
-        <main>
-          <section class="mb-3">
-            <table id="lobby-table" class="table table-sm table-striped align-middle">
-              <thead class="table-light">
-              <tr>
-                <th>#</th>
-                <th>Player</th>
-                <th>Controller ID</th>
-                <th>Status</th>
-                <th>Total Move Time</th>
-              </tr>
+          <form id="login-form" class="space-y-4">
+            <div class="form-control">
+              <label class="label">
+                <span class="label-text">Username</span>
+              </label>
+              <input type="text" id="username" class="input input-bordered w-full" placeholder="Enter your username" required>
+            </div>
+
+            <div class="form-control">
+              <label class="label">
+                <span class="label-text">Password</span>
+              </label>
+              <input type="password" id="password" class="input input-bordered w-full" placeholder="Enter your password" required>
+            </div>
+
+            <div class="form-control">
+              <label class="label">
+                <span class="label-text">Controller</span>
+              </label>
+              <select id="controller-select" class="select select-bordered w-full">
+                  <option value="">Select a Controller</option>
+              </select>
+            </div>
+
+            <div class="card-actions justify-between items-center mt-6">
+              <button type="submit" class="btn btn-primary btn-lg">Add player to Lobby</button>
+              <button type="button" id="register-btn" class="btn btn-ghost">Register</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Game Lobby Card -->
+      <div class="card bg-base-100 shadow-xl fade-in">
+        <div class="card-body">
+          <h2 class="card-title text-2xl mb-6">Game Lobby</h2>
+
+          <div class="overflow-x-auto">
+            <table class="table table-zebra w-full">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Player Name</th>
+                  <th>Controller ID</th>
+                  <th>Player Status</th>
+                  <th>Game Round</th>
+                  <th>Total Move Time</th>
+                </tr>
               </thead>
-              <tbody id="lobby-body">
-              <tr><td colspan="5" class="text-center text-muted">Please login to see the game lobby</td></tr>
+              <tbody id="lobby-table-body">
+                <tr>
+                  <td colspan="6" class="text-center text-gray-500">No players in lobby</td>
+                </tr>
               </tbody>
             </table>
-          </section>
+          </div>
 
-          <section class="actions d-flex gap-2 flex-wrap">
-            <button id="btn-refresh" class="btn thm-green" style="display:none">Refresh</button>
-            <button id="btn-start" class="btn thm-green" style="display:none">Start Game</button>
-            <button id="btn-show-highscore" class="btn thm-green" style="display:none">Show Highscore</button>
-            <button id="btn-open-controller" class="btn thm-green" style="display:none">Open Web Controller</button>
-            <button id="btn-logout" class="btn btn-outline-danger" style="display:none">Logout</button>
-          </section>
-        </main>
-      </section>
-    </div>
-
-  </div>
-
-</div>
-<!-- Registration Modal -->
-<div class="modal fade" id="registrationModal" tabindex="-1" aria-labelledby="registrationModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header thm-dark-green text-white">
-        <h5 class="modal-title" id="registrationModalLabel">Registration</h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <img src="simon_favicon.ico" alt="THM Simon Logo" width="150" />
-        <h2 class="mt-3">THM x Simon Game</h2>
-
-        <form id="register-form">
-          <div class="mb-3">
-            <label for="register-username" class="form-label">Username:</label>
-            <input type="text" class="form-control" id="register-username" placeholder="Please enter your username" required />
+          <div class="card-actions justify-center mt-6 space-x-4">
+            <button id="start-game-btn" class="btn btn-success btn-lg">Start Game</button>
+            <button id="show-highscore-btn" class="btn btn-info btn-lg">Show Highscore</button>
           </div>
-          <div class="mb-3">
-            <label for="register-email" class="form-label">Email:</label>
-            <input type="email" class="form-control" id="register-email" placeholder="Please enter your email" required />
-          </div>
-          <div class="mb-3">
-            <label for="register-password" class="form-label">Password:</label>
-            <input type="password" class="form-control" id="register-password" placeholder="Please enter your password" required />
-          </div>
-          <div class="mb-3">
-            <label for="repeat-password" class="form-label">Repeat Password:</label>
-            <input type="password" class="form-control" id="repeat-password" placeholder="Please enter your password again" required />
-          </div>
-          <div class="d-flex justify-content-between">
-            <button type="submit" class="btn thm-green">Register Account</button>
-            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-          </div>
-        </form>
+        </div>
       </div>
     </div>
   </div>
-</div>
 
-<!-- Controller Modal -->
-<div class="modal fade" id="controllerModal" tabindex="-1" aria-labelledby="controllerModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-xl modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header thm-dark-green text-black">
-        <h5 class="modal-title" id="controllerModalLabel">Controller</h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body" id="controllerModalBody">
-        <!-- Content from controller.html will be loaded here -->
-        <p class="text-center">Loading...</p>
-      </div>
+  <!-- Register Modal -->
+  <dialog id="register-modal" class="modal">
+    <div class="modal-box">
+      <form method="dialog">
+        <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
+      </form>
+
+      <h3 class="font-bold text-lg mb-4">Register</h3>
+
+      <form id="register-form" class="space-y-4">
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text">Username</span>
+          </label>
+          <input type="text" id="register-username" class="input input-bordered w-full" placeholder="Choose a username" required>
+        </div>
+
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text">Email</span>
+          </label>
+          <input type="email" id="register-email" class="input input-bordered w-full" placeholder="Enter your email" required>
+        </div>
+
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text">Password</span>
+          </label>
+          <input type="password" id="register-password" class="input input-bordered w-full" placeholder="Choose a password" required>
+        </div>
+
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text">Repeat Password</span>
+          </label>
+          <input type="password" id="register-repeat-password" class="input input-bordered w-full" placeholder="Repeat your password" required>
+        </div>
+
+        <div class="modal-action">
+          <button type="submit" class="btn btn-primary">Create account</button>
+        </div>
+      </form>
     </div>
-  </div>
-</div>
+  </dialog>
 
-<!-- Highscore Modal -->
-<div class="modal fade" id="highscoreModal" tabindex="-1" aria-labelledby="highscoreLabel" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header thm-dark-green text-white">
-        <h5 class="modal-title" id="highscoreLabel">Highscore - THM x Simon Game</h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <h6 class="mb-3">Highscore</h6>
-        <table class="table table-bordered">
-          <thead class="table-light">
-          <tr>
-            <th>Rank</th>
-            <th>Name</th>
-            <th>Round</th>
-            <th>Total Move Time</th>
-          </tr>
+  <!-- Highscore Modal -->
+  <dialog id="highscore-modal" class="modal">
+    <div class="modal-box max-w-4xl">
+      <form method="dialog">
+        <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
+      </form>
+
+      <h3 class="font-bold text-lg mb-4">Highscore</h3>
+
+      <div class="overflow-x-auto">
+        <table class="table table-zebra w-full">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Name</th>
+              <th>Round</th>
+              <th>Total Move Time</th>
+            </tr>
           </thead>
-          <tbody id="highscore-body">
-          <tr><td colspan="4" class="text-center text-muted">Loading…</td></tr>
+          <tbody id="highscore-table-body">
+            <!-- Populated by JavaScript -->
           </tbody>
         </table>
       </div>
     </div>
-  </div>
-</div>
+  </dialog>
 
-<div class="container mt-5">
-  <h1 class="text-center thm-dark-green p-3">Simon Game API Test</h1>
-  <div class="card thm-light-green mb-3">
-    <div class="card-body">
-      <h5 class="card-title">Create Object</h5>
-      <form id="create-form">
-        <div class="mb-3">
-          <label for="create-message" class="form-label">Message</label>
-          <input
-                  type="text"
-                  class="form-control"
-                  id="create-message"
-                  required
-          />
-        </div>
-        <button type="submit" class="btn thm-green">Create</button>
-      </form>
-    </div>
-  </div>
-
-  <div class="card thm-light-green mb-3">
-    <div class="card-body">
-      <h5 class="card-title">Update Object</h5>
-      <form id="update-form">
-        <div class="mb-3">
-          <label for="update-id" class="form-label">ID</label>
-          <input
-                  type="number"
-                  class="form-control"
-                  id="update-id"
-                  required
-          />
-        </div>
-        <div class="mb-3">
-          <label for="update-message" class="form-label">Message</label>
-          <input
-                  type="text"
-                  class="form-control"
-                  id="update-message"
-                  required
-          />
-        </div>
-        <button type="submit" class="btn thm-green">Update</button>
-      </form>
-    </div>
-  </div>
-
-  <div class="card thm-light-green mb-3">
-    <div class="card-body">
-      <h5 class="card-title">Delete Object</h5>
-      <form id="delete-form">
-        <div class="mb-3">
-          <label for="delete-id" class="form-label">ID</label>
-          <input
-                  type="number"
-                  class="form-control"
-                  id="delete-id"
-                  required
-          />
-        </div>
-        <button type="submit" class="btn thm-green">Delete</button>
-      </form>
-    </div>
-  </div>
-
-  <div class="card thm-light-green mb-3">
-    <div class="card-body">
-      <h5 class="card-title">Objects</h5>
-      <button class="btn thm-green mb-3" id="fetch-objects">
-        Fetch Objects
-      </button>
-      <ul id="objects-list" class="list-group"></ul>
-    </div>
-  </div>
-
-  <div class="card thm-light-green mb-3">
-    <div class="card-body">
-      <h5 class="card-title">Webcontroller</h5>
-      <button class="btn thm-green mb-3" id="open-webcontroller">
-        Open Webcontroller
-      </button>
-    </div>
-  </div>
-
-  <div class="card thm-light-green mb-3">
-    <div class="card-body">
-      <h5 class="card-title">MQTT Test Area</h5>
-
-      <div class="mb-3">
-        <label for="mqtt-broker" class="form-label">MQTT Broker URL</label>
-        <input
-                type="text"
-                class="form-control"
-                id="mqtt-broker"
-                value="ws://localhost:9001"
-                required
-        />
+  <!-- Alert Modal -->
+  <dialog id="alert-modal" class="modal">
+    <div class="modal-box">
+      <h3 class="font-bold text-lg mb-4" id="alert-modal-title">Alert</h3>
+      <p id="alert-modal-message" class="py-4"></p>
+      <div class="modal-action">
+        <form method="dialog">
+          <button class="btn btn-primary">OK</button>
+        </form>
       </div>
-
-      <div class="mb-3">
-        <label for="mqtt-username" class="form-label"
-        >Username (optional)</label
-        >
-        <input
-                type="text"
-                class="form-control"
-                id="mqtt-username"
-                value="your_mqtt_username"
-        />
-      </div>
-
-      <div class="mb-3">
-        <label for="mqtt-password" class="form-label"
-        >Password (optional)</label
-        >
-        <input
-                type="password"
-                class="form-control"
-                id="mqtt-password"
-                value="your_mqtt_password"
-        />
-      </div>
-
-      <button class="btn thm-dark-green mb-3" id="mqtt-connect-btn">
-        Connect MQTT
-      </button>
-      <button class="btn btn-danger mb-3" id="mqtt-disconnect-btn">
-        Disconnect MQTT
-      </button>
-
-      <hr />
-
-      <div class="mb-3">
-        <label for="mqtt-topic" class="form-label">MQTT Topic</label>
-        <input
-                type="text"
-                class="form-control"
-                id="mqtt-topic"
-                placeholder="z.B. test/topic"
-                required
-        />
-      </div>
-
-      <div class="mb-3">
-        <label for="mqtt-message" class="form-label">Message</label>
-        <input
-                type="text"
-                class="form-control"
-                id="mqtt-message"
-                placeholder="Nachricht eingeben"
-                required
-        />
-      </div>
-
-      <button class="btn thm-green mb-3" id="mqtt-publish-btn">
-        Publish Message
-      </button>
-
-      <h6>Received Messages:</h6>
-      <div
-              id="mqtt-messages-box"
-              class="border rounded p-2"
-              style="height: 200px; overflow-y: scroll; background-color: #f5f5f5"
-      ></div>
     </div>
-  </div>
-</div>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<!--<script src="lobby.js"></script>-->
-<!--<script src="login.js"></script> -->
-<!--<script src="highscore.js" defer></script>-->
+  </dialog>
 
+  <script src="useApi.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
