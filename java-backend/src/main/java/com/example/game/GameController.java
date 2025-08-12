@@ -40,6 +40,7 @@ public class GameController implements HttpController {
     }
 
     private void handleAddPlayer(RoutingContext ctx) {
+        log.info("Executing handleAddPlayer in GameController");
         String username = ctx.body().asJsonObject().getString("username");
         String password = ctx.body().asJsonObject().getString("password");
         String controllerId = ctx.body().asJsonObject().getString("controllerId");
@@ -50,8 +51,8 @@ public class GameController implements HttpController {
             return;
         }
 
-        // Créer une clé unique pour cette requête
-        String requestKey = username + "|" + controllerId;
+        // Clé plus spécifique incluant une signature temporelle
+        String requestKey = username + "|" + controllerId + "|" + System.currentTimeMillis() / 1000; // Seconde actuelle
 
         // Vérifier si une requête identique est déjà en cours
         if (!processingRequests.add(requestKey)) {

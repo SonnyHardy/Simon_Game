@@ -3,6 +3,8 @@ package com.example.mqtt;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import com.example.gamePlayer.GamePlayerService;
+import com.example.gamePlayer.GamePlayerStatus;
 import io.vertx.core.json.JsonObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,6 +19,7 @@ public class MqttController {
     private static final Logger logger = LoggerFactory.getLogger(MqttController.class);
     private final MqttService mqttService;
     private final MqttClient mqttClient;
+    private final GamePlayerService gamePlayerService;
 
     private final EventBus eventBus;
 
@@ -25,6 +28,7 @@ public class MqttController {
     public MqttController(MqttClient mqttClient, Vertx vertx) {
         this.mqttClient = mqttClient;
         this.mqttService = new MqttService(mqttClient);
+        this.gamePlayerService = new GamePlayerService();
         this.eventBus = vertx.eventBus();
     }
 
@@ -32,7 +36,7 @@ public class MqttController {
     public void registerEventBusConsumers() {
 
         // Game
-        this.eventBus.consumer("game.created", msg -> {
+        /*this.eventBus.consumer("game.created", msg -> {
             logger.info("Message received via EventBus: 'game.created'");
             mqttService.publishGameCreated((JsonObject) msg.body());
         });
@@ -45,7 +49,7 @@ public class MqttController {
         this.eventBus.consumer("game.start", msg -> {
             logger.info("Message received via EventBus: 'game.start'");
             mqttService.publishGameStart();
-        });
+        });*/
 
         this.eventBus.consumer("game.stop", msg -> {
             logger.info("Message received via EventBus: 'game.stop'");
@@ -86,19 +90,14 @@ public class MqttController {
             mqttService.publishGameOver(gameOverInfo);
         });
 
-        // Objects
-        this.eventBus.consumer("object.created", msg -> {
-            logger.info("Message received via EventBus: 'object.created'");
-            mqttService.publishObjectCreated(msg.body().toString());
-        });
-        this.eventBus.consumer("mqtt.demo.message", msg -> {
-            logger.info("Message received via EventBus: 'mqtt.message'");
-            mqttService.publishDemoMessage(msg.body().toString());
-        });
-
     }
 
     public void registerMqttConsumers() {
+
+        mqttClient.subscribe(Map.of(
+                mqttMessagePrefix + "demo/hello_world", 0,
+                mqttMessagePrefix + "simon/game/player/status/request", 0
+        ));
 
         mqttClient.publishHandler(message -> {
 
@@ -109,16 +108,69 @@ public class MqttController {
 
             if (topic.equals(mqttMessagePrefix + "demo/hello_world")) {
                 this.eventBus.publish("mqtt.demo.message", payload.toString());
-            }else if (topic.equals(mqttMessagePrefix + "output")) {
-                logger.info("Output message received: {}", payload.toString());
-            }else logger.info("Handler for topic: {} not implemented", topic);
+            } else if (topic.equals(mqttMessagePrefix + "simon/game/player/status/request")) {
+                logger.info("Player status update request received: {}", payload.toString());
+                handlePlayerStatusUpdateRequest(payload.toString());
+            } else {
+                logger.info("Handler for topic: {} not implemented", topic);
+            }
 
         });
 
-        mqttClient.subscribe(Map.of(
-                 mqttMessagePrefix + "demo/hello_world", 0,
-                 mqttMessagePrefix + "test/output", 0
-        ));
+        mqttClient.subscribeCompletionHandler(subAck -> {
+                logger.info("Successfully subscribed to MQTT topics, packetId: {}", subAck.messageId());
+        });
 
+    }
+
+    private void handlePlayerStatusUpdateRequest(String payloadString) {
+        try {
+            JsonObject requestData = new JsonObject(payloadString);
+
+            String playerId = requestData.getString("playerId");
+            String status = requestData.getString("status");
+            String gameId = requestData.getString("gameId");
+            String controllerId = requestData.getString("controllerId");
+
+            logger.info("Processing player status update request: playerId={}, status={}, gameId={}, controllerId={}",
+                playerId, status, gameId, controllerId);
+
+            if (playerId == null || status == null || gameId == null) {
+                logger.error("Invalid player status update request - missing required fields: {}", requestData.encodePrettily());
+                return;
+            }
+
+            // Convert status string to enum
+            GamePlayerStatus playerStatus;
+            try {
+                playerStatus = GamePlayerStatus.valueOf(status.toUpperCase());
+            } catch (IllegalArgumentException e) {
+                logger.error("Invalid player status: {}", status);
+                return;
+            }
+
+            // Call GamePlayerService to update the status
+            gamePlayerService.updatePlayerStatus(playerId, playerStatus, gameId)
+                .onSuccess(result -> {
+                    logger.info("Player status updated successfully via MQTT: playerId={}, status={}", playerId, status);
+
+                    // Publish the updated status back to MQTT for UI updates
+                    JsonObject statusUpdate = new JsonObject()
+                        .put("playerId", playerId)
+                        .put("status", playerStatus.toString())
+                        .put("gameId", gameId);
+
+                    String responseTopic = mqttMessagePrefix + "simon/game/player/status";
+                    mqttService.publishUpdatePlayerStatus(statusUpdate);
+                    logger.debug("Published player status update to MQTT topic: {}", responseTopic);
+                })
+                .onFailure(error -> {
+                    logger.error("Failed to update player status via MQTT: playerId={}, status={}, error={}",
+                        playerId, status, error.getMessage());
+                });
+
+        } catch (Exception e) {
+            logger.error("Error processing player status update request: {}", e.getMessage(), e);
+        }
     }
 }

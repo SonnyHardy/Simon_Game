@@ -176,8 +176,10 @@ public class GamePlayerService {
     }
 
     public void addPlayerToGame(String username, String password, String controllerId, Handler<AsyncResult<JsonObject>> resultHandler) {
+        log.info("Enter in addPlayerToGame in GamePlayerService");
         // Login the user
         authService.login(username, password, loginResult -> {
+            log.info("Executing login for user: {}", username);
             if (loginResult.failed()) {
                 log.error("Login failed for user {}: {}", username, loginResult.cause().getMessage());
                 resultHandler.handle(Future.failedFuture(loginResult.cause()));
@@ -188,6 +190,7 @@ public class GamePlayerService {
             String userId = tokens.getString("userId");
             // We check if a game is PENDING
             gameRepository.findGameByStatus(GameStatus.PENDING, gameRes -> {
+                log.info("Exuting findGameByStatus for user: {}", username);
                 if (gameRes.failed()) {
                     log.error("Failed to find a pending game: {}", gameRes.cause().getMessage());
                     resultHandler.handle(Future.failedFuture(gameRes.cause()));
@@ -200,6 +203,7 @@ public class GamePlayerService {
                     // Create a new game if no pending games are found
                     GameRequest gameRequest = new GameRequest(userId, GameType.MULTIPLAYER);
                     gameRepository.createGame(gameRequest, createGameRes -> {
+                        log.info("Creating a new game for user: {}", username);
                         if (createGameRes.failed()) {
                             log.error("Failed to create a new game: {}", createGameRes.cause().getMessage());
                             resultHandler.handle(Future.failedFuture(createGameRes.cause()));
@@ -210,6 +214,7 @@ public class GamePlayerService {
 
                             // Join the existing pending game
                             joinGame(userId, controllerId, newGame.getInteger("inviteCode"), joinResult -> {
+                                log.info("Joining after create game for user: {}", username);
                                 if (joinResult.failed()) {
                                     log.error("Failed to join existing game: {}", joinResult.cause().getMessage());
                                     resultHandler.handle(Future.failedFuture(joinResult.cause()));
@@ -228,6 +233,7 @@ public class GamePlayerService {
                     // Join the existing pending game
                     log.info("Found existing pending game: {}", game.encodePrettily());
                     joinGame(userId, controllerId, game.getInteger("inviteCode"), joinResult -> {
+                        log.info("Joining existing pending game for user: {}", username);
                         if (joinResult.failed()) {
                             log.error("Failed to join existing game: {}", joinResult.cause().getMessage());
                             resultHandler.handle(Future.failedFuture(joinResult.cause()));

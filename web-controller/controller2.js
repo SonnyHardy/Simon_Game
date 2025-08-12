@@ -4,8 +4,7 @@ const mqttClient = mqtt.connect("ws://" + window.__ENV__.MQTT_BROKER_URL + ":" +
     username: window.__ENV__.MQTT_USERNAME,
     password: window.__ENV__.MQTT_PASSWORD,
 });
-console.log('MqttClient:', mqttClient);
-console.log('Hello from Web Controller!');
+
 
 // MQTT Event Handlers
 mqttClient.on('connect', () => {
@@ -13,6 +12,18 @@ mqttClient.on('connect', () => {
     mqttClient.subscribe(mqttMessagePrefix + '#', err => {
         if (err) console.error('❌ Subscribe Error:', err);
         else console.log('✅ Subscribed to MQTT topics');
+    });
+
+    // Subscribe specifically to complete lobby updates
+    mqttClient.subscribe(mqttMessagePrefix + 'simon/game/lobby/updated', err => {
+        if (err) console.error('❌ Subscribe Error for lobby updates:', err);
+        else console.log('✅ Subscribed to complete lobby updates');
+    });
+
+    // Subscribe to player status updates
+    mqttClient.subscribe(mqttMessagePrefix + 'simon/game/player/status', err => {
+        if (err) console.error('❌ Subscribe Error for player status:', err);
+        else console.log('✅ Subscribed to player status updates');
     });
 
     // Publish controller connection message when connected
@@ -24,7 +35,141 @@ mqttClient.on('connect', () => {
 mqttClient.on('message', (topic, message) => {
     const msg = message.toString();
     console.log(`📥 MQTT Message received [${topic}]:`, msg);
+    handleMQTTMessage(topic, message);
 });
+
+// Handle MQTT messages
+function handleMQTTMessage(topic, message) {
+    try {
+        const data = JSON.parse(message.toString());
+
+        // Handle complete lobby updates
+        if (topic.endsWith('/simon/game/lobby/updated') && data.action === 'lobby_updated') {
+            updatePlayersFromMQTT(data);
+        }
+
+        // Handle player status updates
+        if (topic.endsWith('/simon/game/player/status')) {
+            updatePlayerStatusFromMQTT(data);
+        }
+    } catch (error) {
+        console.error('❌ Error parsing MQTT message:', error, message.toString());
+    }
+}
+
+// Update complete player list from MQTT message
+function updatePlayersFromMQTT(lobbyData) {
+    console.log('🎮 Updating complete player list from MQTT:', lobbyData);
+
+    if (!lobbyData.players || !Array.isArray(lobbyData.players)) {
+        console.error('❌ Invalid lobby data received:', lobbyData);
+        return;
+    }
+
+    // Store gameId from lobby data
+    gameState.gameId = lobbyData.gameId;
+
+    // Clear existing players to avoid duplicates
+    gameState.players = [];
+
+    // Add all players from the lobby update and find our player
+    gameState.playerId = null; // Reset player ID
+    lobbyData.players.forEach(playerData => {
+        const newPlayer = {
+            id: playerData.playerId,
+            name: playerData.username,
+            status: playerData.status.toLowerCase(),
+            isActive: false, // Will be set when it's their turn
+            isEliminated: playerData.isEliminated || false,
+            playerOrder: playerData.playerOrder,
+            controllerId: playerData.controllerId
+        };
+
+        // Check if this player corresponds to our controller
+        if (playerData.controllerId === gameState.controllerId) {
+            gameState.playerId = playerData.playerId;
+            console.log(`🎮 Found matching player for controller ${gameState.controllerId}: ${playerData.playerId}`);
+        }
+
+        gameState.players.push(newPlayer);
+    });
+
+    // Sort players by their order
+    gameState.players.sort((a, b) => a.playerOrder - b.playerOrder);
+
+    console.log(`✅ Updated controller player list with ${gameState.players.length} players:`);
+    console.log(`🎮 Controller ${gameState.controllerId} is linked to player: ${gameState.playerId || 'none'}`);
+    console.log(`🎮 Game ID: ${gameState.gameId}`);
+    gameState.players.forEach(player => {
+        console.log(`  - ${player.name} (${player.status}, order: ${player.playerOrder}, eliminated: ${player.isEliminated}, controller: ${player.controllerId})`);
+    });
+
+    // Update the display
+    updatePlayerList();
+}
+
+// Update player status from MQTT message
+function updatePlayerStatusFromMQTT(statusData) {
+    console.log('🎮 Received player status update from MQTT:', statusData);
+
+    if (!statusData.playerId || !statusData.status || !statusData.gameId) {
+        console.error('❌ Invalid player status data received:', statusData);
+        return;
+    }
+
+    // Find and update the player in local state
+    const playerIndex = gameState.players.findIndex(player => player.id === statusData.playerId);
+    if (playerIndex !== -1) {
+        const oldStatus = gameState.players[playerIndex].status;
+        gameState.players[playerIndex].status = statusData.status.toLowerCase();
+
+        console.log(`✅ Updated player ${statusData.playerId} status from ${oldStatus} to ${statusData.status.toLowerCase()}`);
+        updatePlayerList();
+    } else {
+        console.warn(`⚠️ Player ${statusData.playerId} not found in local player list`);
+    }
+}
+
+// Publish player status update request to MQTT
+function updatePlayerStatus(status) {
+    // Check if we have the necessary information and a valid player match
+    if (!gameState.gameId) {
+        console.warn('⚠️ Cannot update player status - gameId not set');
+        console.log('🔧 Make sure the controller has received lobby data via MQTT');
+        return;
+    }
+
+    if (!gameState.playerId) {
+        console.warn('⚠️ Cannot update player status - no player found matching this controller ID');
+        console.log(`🔧 Controller ID ${gameState.controllerId} does not match any player in the lobby`);
+        return;
+    }
+
+    console.log(`📤 Publishing status update request: ${status} for player ${gameState.playerId} in game ${gameState.gameId}`);
+
+    const statusUpdateRequest = {
+        playerId: gameState.playerId,
+        status: status,
+        gameId: gameState.gameId,
+        controllerId: gameState.controllerId,
+        timestamp: new Date().toISOString()
+    };
+
+    const topic = `${mqttMessagePrefix}simon/game/player/status/request`;
+
+    if (!mqttClient || !mqttClient.connected) {
+        console.error('❌ MQTT client not connected, cannot publish status update request');
+        return;
+    }
+
+    mqttClient.publish(topic, JSON.stringify(statusUpdateRequest), (error) => {
+        if (error) {
+            console.error('❌ Failed to publish player status update request:', error);
+        } else {
+            console.log(`✅ Published player status update request to topic: ${topic}`);
+        }
+    });
+}
 
 mqttClient.on('error', (error) => {
     console.error('❌ MQTT Connection Error:', error);
@@ -45,17 +190,15 @@ function publishControllerConnection() {
 // Controller state
 let gameState = {
     controllerId: '',
+    playerId: null, // Will be set when player connects
+    gameId: null,   // Will be set when player connects
     currentRound: 0,
     currentMoveTime: 0, // in milliseconds
     totalMoveTime: 0,   // in milliseconds
     isReady: false,
-    players: [
-        { id: 1, name: 'Player 1', status: 'waiting', isActive: false, isEliminated: false },
-        { id: 2, name: 'Player 2', status: 'ready', isActive: true, isEliminated: false },
-        { id: 3, name: 'Player 3', status: 'ready', isActive: false, isEliminated: false },
-        { id: 4, name: 'Player 4', status: 'waiting', isActive: false, isEliminated: true }
-    ]
+    players: [] // Start with empty player list, will be populated via MQTT
 };
+
 
 // DOM elements
 const controllerIdElement = document.getElementById('controller-id');
@@ -103,7 +246,7 @@ function generateControllerId() {
 function initializeAudio() {
     try {
         audioContext = new (window.AudioContext || window.webkitAudioContext)();
-        console.log('Audio context initialized successfully');
+        //console.log('Audio context initialized successfully');
     } catch (error) {
         console.warn('Web Audio API not supported:', error);
     }
@@ -181,11 +324,23 @@ function handleButtonClick(action) {
             gameState.isReady = true;
             console.log('Player status set to READY');
             showButtonFeedback(greenBtn, '#4CAF50');
+            // Publish MQTT message to update status only if player is associated
+            if (gameState.playerId && gameState.gameId) {
+                updatePlayerStatus('READY');
+            } else {
+                console.log('🚫 Button click ignored - controller not associated with any player in the lobby');
+            }
             break;
         case 'not-ready':
             gameState.isReady = false;
             console.log('Player status set to NOT READY');
             showButtonFeedback(redBtn, '#F44336');
+            // Publish MQTT message to update status only if player is associated
+            if (gameState.playerId && gameState.gameId) {
+                updatePlayerStatus('NOT_READY');
+            } else {
+                console.log('🚫 Button click ignored - controller not associated with any player in the lobby');
+            }
             break;
         case 'yellow':
             console.log('Yellow game action triggered');
@@ -338,5 +493,5 @@ window.setControllerState = (newState) => {
 };
 
 console.log('Controller loaded successfully!');
-console.log('Keyboard shortcuts: G (Green/Ready), R (Red/Not Ready), Y (Yellow), B (Blue)');
-console.log('Each button plays a unique sound when pressed!');
+//console.log('Keyboard shortcuts: G (Green/Ready), R (Red/Not Ready), Y (Yellow), B (Blue)');
+//console.log('Each button plays a unique sound when pressed!');

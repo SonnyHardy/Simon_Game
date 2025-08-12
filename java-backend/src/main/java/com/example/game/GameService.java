@@ -120,6 +120,7 @@ public class GameService {
         });
     }
 
+
     public void handleGameTurn(String gameId, GameTurnRequest turnRequest, Handler<AsyncResult<JsonObject>> resultHandler) {
         // Validate gameId
         gameRepository.getGameById(gameId, gameRes -> {

@@ -1,3 +1,196 @@
+// MQTT Configuration and Connection
+let mqttMessagePrefix = 'group-38/';
+let mqttClient = null;
+let gameId = 'game-12345'; // Example game ID will be set dynamically
+
+// Set to track unique controller IDs
+const connectedControllers = new Set();
+
+// Initialize MQTT connection
+function initializeMQTT() {
+  console.log('🔍 Initializing MQTT connection...');
+
+  // Check environment variables
+  const brokerUrl = 'iti-mqtt.mni.thm.de';
+  const brokerPort = '9001';
+  const username = 'group-38';
+  const password = 'S4k#sL8yNp1X';
+
+  console.log(`🔗 Connecting to MQTT broker: ws://${brokerUrl}:${brokerPort}`);
+
+  try {
+    mqttClient = mqtt.connect(`ws://${brokerUrl}:${brokerPort}`, {
+      username: username,
+      password: password,
+      connectTimeout: 5000,
+      reconnectPeriod: 1000,
+      keepalive: 60
+    });
+
+    setupMQTTEventHandlers();
+
+  } catch (error) {
+    console.error('❌ Error creating MQTT client:', error);
+  }
+}
+
+// Setup MQTT event handlers
+function setupMQTTEventHandlers() {
+  mqttClient.on('connect', () => {
+    console.log('✅ Connected to MQTT broker');
+
+    // Subscribe to web-controller topic
+    mqttClient.subscribe('web-controller', err => {
+      if (err) {
+        console.error('❌ Subscribe Error:', err);
+      } else {
+        console.log('✅ Subscribed to web-controller topic');
+      }
+    });
+
+    // Also subscribe to the prefixed topic if needed
+    mqttClient.subscribe(mqttMessagePrefix + 'web-controller', err => {
+      if (err) {
+        console.error('❌ Subscribe Error (prefixed):', err);
+      } else {
+        console.log('✅ Subscribed to prefixed web-controller topic');
+      }
+    });
+
+    // Subscribe to player status updates
+    mqttClient.subscribe(mqttMessagePrefix + 'simon/game/player/status', err => {
+      if (err) {
+        console.error('❌ Subscribe Error for player status:', err);
+      } else {
+        console.log('✅ Subscribed to player status updates');
+      }
+    });
+  });
+
+  mqttClient.on('message', (topic, message) => {
+    console.log(`📥 MQTT Message received [${topic}]:`, message.toString());
+    handleMQTTMessage(topic, message);
+  });
+
+  mqttClient.on('error', (error) => {
+    console.error('❌ MQTT Connection Error:', error);
+  });
+
+  mqttClient.on('disconnect', () => {
+    console.warn('⚠️ MQTT disconnected');
+  });
+
+  mqttClient.on('reconnect', () => {
+    console.log('🔄 MQTT reconnecting...');
+  });
+}
+
+// Handle incoming MQTT messages
+function handleMQTTMessage(topic, message) {
+  try {
+    // Check if message is about web-controller
+    if (topic === 'web-controller' || topic === mqttMessagePrefix + 'web-controller') {
+      const data = JSON.parse(message.toString());
+
+      if (data.controllerId && data.action === 'connected') {
+        addControllerToSelect(data.controllerId);
+        console.log(`🎮 New controller connected: ${data.controllerId}`);
+      }
+    }
+
+    // Handle player status updates
+    if (topic === mqttMessagePrefix + 'simon/game/player/status') {
+      const data = JSON.parse(message.toString());
+      updatePlayerStatusInLobby(data);
+    }
+  } catch (error) {
+    console.error('❌ Error parsing MQTT message:', error);
+  }
+}
+
+// Add controller to select dynamically
+function addControllerToSelect(controllerId) {
+  // Check if controller already exists
+  if (connectedControllers.has(controllerId)) {
+    console.log(`⚠️ Controller ${controllerId} already exists in select`);
+    return;
+  }
+
+  const controllerSelect = document.getElementById('controller-select');
+  const option = document.createElement('option');
+
+  // Set value as just the controller ID (for API requests)
+  option.value = controllerId;
+  // Display with "Controller-" prefix
+  option.textContent = `Controller-${controllerId}`;
+
+  // Add to select
+  controllerSelect.appendChild(option);
+
+  // Track this controller
+  connectedControllers.add(controllerId);
+
+  console.log(`✅ Added controller to select: Controller-${controllerId}`);
+}
+
+// Update player status in lobby table from MQTT message
+function updatePlayerStatusInLobby(statusData) {
+  console.log('🎮 Received player status update from MQTT:', statusData);
+
+  if (!statusData.playerId || !statusData.status || !statusData.gameId) {
+    console.error('❌ Invalid player status data received:', statusData);
+    return;
+  }
+
+  // Find and update the player in local players array
+  const playerIndex = players.findIndex(player => player.userId === statusData.playerId);
+  if (playerIndex !== -1) {
+    const oldStatus = players[playerIndex].status;
+    players[playerIndex].status = statusData.status;
+
+    console.log(`✅ Updated player ${statusData.playerId} status from ${oldStatus} to ${statusData.status} in lobby`);
+    updateLobbyTable(); // Refresh the lobby display
+  } else {
+    console.warn(`⚠️ Player ${statusData.playerId} not found in lobby player list`);
+  }
+}
+
+// Function to publish complete lobby update to MQTT
+function publishLobbyUpdate(responseData) {
+  if (!mqttClient || !mqttClient.connected) {
+    console.warn('⚠️ MQTT client not connected, cannot publish lobby update message');
+    return;
+  }
+
+  // Prepare all players data for MQTT
+  const allPlayersData = players.map(player => ({
+    playerId: player.userId,
+    username: player.name,
+    status: player.status,
+    isEliminated: player.isEliminated || false,
+    playerOrder: player.playerOrder,
+    controllerId: player.controllerId
+  }));
+
+  const message = JSON.stringify({
+    action: 'lobby_updated',
+    gameId: responseData.gameId,
+    players: allPlayersData,
+    totalPlayers: players.length,
+    timestamp: new Date().toISOString()
+  });
+
+  const topic = `${mqttMessagePrefix}simon/game/lobby/updated`;
+
+  mqttClient.publish(topic, message, (error) => {
+    if (error) {
+      console.error('❌ Failed to publish lobby update message:', error);
+    } else {
+      console.log(`📤 Published lobby update with ${players.length} players to game ${responseData.gameId}`);
+    }
+  });
+}
+
 // Mock data for demonstration
 let players = [];
 let playerCounter = 0;
@@ -29,6 +222,7 @@ const alertModalMessage = document.getElementById('alert-modal-message');
 document.addEventListener('DOMContentLoaded', function() {
   setupEventListeners();
   populateHighscoreTable();
+  initializeMQTT(); // Initialize MQTT connection
 });
 
 // Event listeners setup
@@ -53,13 +247,32 @@ function setupEventListeners() {
   startGameBtn.addEventListener('click', handleStartGame);
 }
 
+// Ajouter une variable de contrôle pour éviter les soumissions multiples
+let isSubmitting = false;
+
 // Handle login form submission
 async function handleLoginSubmit(event) {
   event.preventDefault();
 
+  // Empêcher les soumissions multiples
+  if (isSubmitting) {
+    console.warn('⚠️ Request already in progress, ignoring duplicate submission');
+    return;
+  }
+  
+  isSubmitting = true;
+
   const username = document.getElementById('username').value.trim();
   const password = document.getElementById('password').value;
-  const controllerId = document.getElementById('controller-select').value;
+  let controllerId = document.getElementById('controller-select').value;
+
+  // If controllerId starts with "Controller-", extract just the ID part
+  // This handles both static options and dynamic MQTT-added options
+  if (controllerId.startsWith('Controller-')) {
+    controllerId = controllerId.substring('Controller-'.length);
+  }
+
+  console.log(`🎮 Using controller ID for API: ${controllerId}`);
 
   // Client-side validation
   if (!username || !password) {
@@ -95,11 +308,71 @@ async function handleLoginSubmit(event) {
     const result = await api.post('/api/games/addPlayer', playerData);
 
     if (result.error) {
-      // Handle API error
-      showModal(result.error, 'Login Failed', 'error');
+      // Check if it's a 409 error (player already in game) - treat as success
+      const errorMessage = result.error;
+      if (result.status === 409 || errorMessage.includes('is already in game')) {
+        console.log('✅ Player already in game (409), treating as success');
+
+        // Extract player name, player ID and game ID from error message
+        // Message format: "Sonny 2 with ID: 44a15e2b-b4fb-47aa-80e3-4c95adb58273 is already in game: a243f5d3-7af3-443f-9866-4613ea78c195"
+        const matches = errorMessage.match(/^(.+?)\s+with ID:\s+(.+?)\s+is already in game:\s+(.+)$/);
+        let extractedUsername = username;
+        let extractedUserId = `existing-${Date.now()}`;
+        let extractedGameId = gameId;
+
+        if (matches && matches.length >= 4) {
+          extractedUsername = matches[1].trim();
+          extractedUserId = matches[2].trim();
+          extractedGameId = matches[3].trim();
+          console.log(`🔍 Extracted from 409 error - Username: ${extractedUsername}, UserId: ${extractedUserId}, GameId: ${extractedGameId}`);
+        }
+
+        // Update global gameId
+        gameId = extractedGameId;
+
+        // Create mock response data for 409 case
+        const responseData = {
+          username: extractedUsername,
+          controllerId: controllerId,
+          userId: extractedUserId, // Use extracted user ID
+          gameId: extractedGameId,
+          status: 'IN_GAME', // Player is already in game
+          playerOrder: players.length + 1,
+          isEliminated: false
+        };
+
+        addPlayerToLobby(
+          responseData.username,
+          responseData.controllerId,
+          responseData.userId,
+          responseData.playerOrder,
+          responseData.status,
+          responseData.isEliminated,
+          responseData
+        );
+
+        // Clear form
+        loginForm.reset();
+
+        // Show positive message for 409 case
+        showNotification(`✅ ${extractedUsername} added to lobby.`, 'success');
+
+      } else {
+        // Handle other API errors normally
+        showModal(result.error, 'Login Failed', 'error');
+      }
     } else {
       // Success - add player to local list for UI update
-      const responseData = result.data;
+      const responseData = JSON.parse(result.data);
+
+        console.log('🔍 Full responseData:', responseData);
+        console.log('🔍 Type of responseData:', typeof responseData);
+        console.log('🔍 responseData.userId:', responseData.userId);
+        console.log('🔍 Has userId property:', responseData.hasOwnProperty('userId'));
+
+
+
+        gameId = responseData.gameId || gameId; // Update gameId if provided
 
       // Extract status from API response (default to 'waiting' if not provided)
       const playerStatus = responseData.status || 'NOT_READY';
@@ -109,7 +382,9 @@ async function handleLoginSubmit(event) {
         responseData.controllerId || controllerId,
         responseData.userId,
         responseData.playerOrder,
-        playerStatus
+        playerStatus,
+        responseData.isEliminated || false,
+        responseData
       );
 
       // Clear form
@@ -117,8 +392,6 @@ async function handleLoginSubmit(event) {
 
       // Show success message
       showNotification('Player added to lobby successfully!', 'success');
-
-      console.log('Player added:', responseData);
     }
 
   } catch (error) {
@@ -130,6 +403,7 @@ async function handleLoginSubmit(event) {
     submitBtn.disabled = false;
     submitBtn.textContent = originalBtnText;
     submitBtn.classList.remove('loading');
+    isSubmitting = false; // IMPORTANT: Reset the flag
   }
 }
 
@@ -206,7 +480,7 @@ async function handleRegisterSubmit(event) {
 }
 
 // Add player to lobby table
-function addPlayerToLobby(username, controllerId, userId = null, playerOrder = null, status = 'waiting') {
+function addPlayerToLobby(username, controllerId, userId = null, playerOrder = null, status = 'waiting', isEliminated = false, responseData = null) {
   // Check if player already exists locally (prevent duplicates)
   const existingPlayer = players.find(player => 
     player.name === username || player.userId === userId
@@ -227,11 +501,17 @@ function addPlayerToLobby(username, controllerId, userId = null, playerOrder = n
     status: status,
     round: 0,
     totalTime: '0:00',
-    playerOrder: playerOrder || playerCounter
+    playerOrder: playerOrder || playerCounter,
+    isEliminated: isEliminated
   };
 
   players.push(player);
   updateLobbyTable();
+
+  // Publish MQTT message about the complete lobby if responseData is available
+  if (responseData) {
+    publishLobbyUpdate(responseData);
+  }
 }
 
 // Update lobby table display
@@ -251,7 +531,7 @@ function updateLobbyTable() {
       <td>${index + 1}</td>
       <td class="font-semibold">${player.name}</td>
       <td><code class="bg-gray-100 px-2 py-1 rounded">${player.controllerId}</code></td>
-      <td><span class="status-${player.status}">${capitalizeFirst(player.status)}</span></td>
+      <td><span class="status-${player.status}">${formatPlayerStatus(player.status)}</span></td>
       <td>${player.round}</td>
       <td>${player.totalTime}</td>
     `;
@@ -335,6 +615,25 @@ function capitalizeFirst(str) {
   return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
+function formatPlayerStatus(status) {
+  switch (status.toUpperCase()) {
+    case 'IN_GAME':
+      return 'In Game';
+    case 'NOT_READY':
+      return 'Not Ready';
+    case 'READY':
+      return 'Ready';
+    case 'WAITING':
+      return 'Waiting';
+    case 'PLAYING':
+      return 'Playing';
+    case 'FINISHED':
+      return 'Finished';
+    default:
+      return capitalizeFirst(status.toLowerCase().replace('_', ' '));
+  }
+}
+
 // Show modal instead of alert
 function showModal(message, title = 'Alert', type = 'info') {
   alertModalTitle.textContent = title;
@@ -391,6 +690,11 @@ style.textContent = `
 `;
 document.head.appendChild(style);
 
+// Debug function to show connected controllers
+window.showConnectedControllers = () => {
+  console.log('🎮 Connected Controllers:', Array.from(connectedControllers));
+};
+
 // Keyboard shortcuts
 document.addEventListener('keydown', function(event) {
   // Press 'R' to open register modal
@@ -411,6 +715,13 @@ document.addEventListener('keydown', function(event) {
   if (event.key === 's' || event.key === 'S') {
     if (event.target.tagName !== 'INPUT' && event.target.tagName !== 'TEXTAREA') {
       handleStartGame();
+    }
+  }
+
+  // Press 'C' to show connected controllers (debug)
+  if (event.key === 'c' || event.key === 'C') {
+    if (event.target.tagName !== 'INPUT' && event.target.tagName !== 'TEXTAREA') {
+      window.showConnectedControllers();
     }
   }
 });
