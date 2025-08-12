@@ -1,3 +1,47 @@
+// MQTT Configuration and Connection
+let mqttMessagePrefix = window.__ENV__.MQTT_MESSAGE_PREFIX || 'simon/game/';
+const mqttClient = mqtt.connect("ws://" + window.__ENV__.MQTT_BROKER_URL + ":" + window.__ENV__.MQTT_BROKER_PORT, {
+    username: window.__ENV__.MQTT_USERNAME,
+    password: window.__ENV__.MQTT_PASSWORD,
+});
+console.log('MqttClient:', mqttClient);
+console.log('Hello from Web Controller!');
+
+// MQTT Event Handlers
+mqttClient.on('connect', () => {
+    console.log('✅ Connected to MQTT broker');
+    mqttClient.subscribe(mqttMessagePrefix + '#', err => {
+        if (err) console.error('❌ Subscribe Error:', err);
+        else console.log('✅ Subscribed to MQTT topics');
+    });
+
+    // Publish controller connection message when connected
+    if (gameState.controllerId) {
+        publishControllerConnection();
+    }
+});
+
+mqttClient.on('message', (topic, message) => {
+    const msg = message.toString();
+    console.log(`📥 MQTT Message received [${topic}]:`, msg);
+});
+
+mqttClient.on('error', (error) => {
+    console.error('❌ MQTT Connection Error:', error);
+});
+
+// Function to publish controller connection
+function publishControllerConnection() {
+    const message = JSON.stringify({
+        controllerId: gameState.controllerId,
+        timestamp: new Date().toISOString(),
+        action: 'connected'
+    });
+
+    mqttClient.publish(mqttMessagePrefix + 'web-controller', message);
+    console.log(`📤 Published controller connection: ${gameState.controllerId}`);
+}
+
 // Controller state
 let gameState = {
     controllerId: '',
@@ -111,6 +155,10 @@ function initializeController() {
     controllerIdElement.textContent = gameState.controllerId;
     initializeAudio();
     console.log(`Controller initialized with ID: ${gameState.controllerId}`);
+    // Publish controller connection if MQTT is already connected
+    if (mqttClient.connected) {
+        publishControllerConnection();
+    }
 }
 
 // Setup event listeners
