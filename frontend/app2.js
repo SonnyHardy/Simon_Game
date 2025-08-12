@@ -65,6 +65,33 @@ function setupMQTTEventHandlers() {
         console.log('✅ Subscribed to player status updates');
       }
     });
+
+    // Subscribe to player elimination messages
+    mqttClient.subscribe(mqttMessagePrefix + 'simon/game/player/eliminated', err => {
+      if (err) {
+        console.error('❌ Subscribe Error for player elimination:', err);
+      } else {
+        console.log('✅ Subscribed to player elimination messages');
+      }
+    });
+
+    // Subscribe to scores updates
+    mqttClient.subscribe(mqttMessagePrefix + 'simon/game/scores/updated', err => {
+      if (err) {
+        console.error('❌ Subscribe Error for scores updates:', err);
+      } else {
+        console.log('✅ Subscribed to scores updates');
+      }
+    });
+
+    // Subscribe to game over messages
+    mqttClient.subscribe(mqttMessagePrefix + 'simon/game/over', err => {
+      if (err) {
+        console.error('❌ Subscribe Error for game over:', err);
+      } else {
+        console.log('✅ Subscribed to game over messages');
+      }
+    });
   });
 
   mqttClient.on('message', (topic, message) => {
@@ -102,6 +129,24 @@ function handleMQTTMessage(topic, message) {
     if (topic === mqttMessagePrefix + 'simon/game/player/status') {
       const data = JSON.parse(message.toString());
       updatePlayerStatusInLobby(data);
+    }
+
+    // Handle player elimination messages
+    if (topic === mqttMessagePrefix + 'simon/game/player/eliminated') {
+      const data = JSON.parse(message.toString());
+      handlePlayerElimination(data);
+    }
+
+    // Handle scores updates
+    if (topic === mqttMessagePrefix + 'simon/game/scores/updated') {
+      const data = JSON.parse(message.toString());
+      handleScoresUpdate(data);
+    }
+
+    // Handle game over messages
+    if (topic === mqttMessagePrefix + 'simon/game/over') {
+      const data = JSON.parse(message.toString());
+      handleGameOver(data);
     }
   } catch (error) {
     console.error('❌ Error parsing MQTT message:', error);
@@ -155,6 +200,114 @@ function updatePlayerStatusInLobby(statusData) {
   }
 }
 
+// Handle player elimination message
+function handlePlayerElimination(eliminationData) {
+  console.log('💀 Received player elimination message:', eliminationData);
+
+  if (!eliminationData.gameId || !eliminationData.playerId || eliminationData.isPlayerEliminated === undefined) {
+    console.error('❌ Invalid player elimination data received:', eliminationData);
+    return;
+  }
+
+  // Find and update the player in local players array
+  const playerIndex = players.findIndex(player => player.userId === eliminationData.playerId);
+  if (playerIndex !== -1) {
+    players[playerIndex].isEliminated = eliminationData.isPlayerEliminated;
+    if (eliminationData.isPlayerEliminated) {
+      players[playerIndex].status = 'ELIMINATED';
+    }
+
+    console.log(`💀 Player ${eliminationData.playerId} elimination status updated: ${eliminationData.isPlayerEliminated}`);
+    updateLobbyTable(); // Refresh the lobby display
+  } else {
+    console.warn(`⚠️ Player ${eliminationData.playerId} not found in lobby player list for elimination`);
+  }
+}
+
+// Handle scores update message
+function handleScoresUpdate(scoresData) {
+  console.log('🏆 Received scores update:', scoresData);
+
+  if (!scoresData.gameId || !scoresData.scores || !Array.isArray(scoresData.scores)) {
+    console.error('❌ Invalid scores data received:', scoresData);
+    return;
+  }
+
+  // Update lobby player data with scores information
+  scoresData.scores.forEach(score => {
+    const playerIndex = players.findIndex(p => p.userId === score.playerId);
+    if (playerIndex !== -1) {
+      // Update player round and total time in lobby
+      players[playerIndex].round = score.round;
+      players[playerIndex].totalTime = millisecondsToMinSec(score.totalMoveTime);
+      console.log(`🎯 Updated lobby player ${players[playerIndex].name}: Round ${score.round}, Time ${players[playerIndex].totalTime}`);
+    }
+  });
+
+  // Refresh the lobby display with updated data
+  updateLobbyTable();
+
+  // Clear current highscore data
+  highscoreData.length = 0;
+
+  // Convert scores to highscore format
+  scoresData.scores.forEach(score => {
+    // Find username for this playerId
+    const player = players.find(p => p.userId === score.playerId);
+    const username = player ? player.name : `Player-${score.playerId}`;
+
+    highscoreData.push({
+      name: username,
+      round: score.round,
+      totalTime: millisecondsToMinSec(score.totalMoveTime),
+      totalTimeMs: score.totalMoveTime // Keep original for sorting
+    });
+  });
+
+  // Sort by round (descending) then by total time (ascending)
+  highscoreData.sort((a, b) => {
+    if (a.round !== b.round) {
+      return b.round - a.round; // Higher rounds first
+    }
+    return a.totalTimeMs - b.totalTimeMs; // Lower times first within same round
+  });
+
+  // Add rank
+  highscoreData.forEach((entry, index) => {
+    entry.rank = index + 1;
+  });
+
+  console.log('🏆 Updated highscore table with new scores');
+  populateHighscoreTable(); // Refresh the highscore display
+}
+
+// Handle game over message
+function handleGameOver(gameOverData) {
+  console.log('🏁 Received game over message:', gameOverData);
+
+  if (!gameOverData.gameId || gameOverData.isGameOver === undefined) {
+    console.error('❌ Invalid game over data received:', gameOverData);
+    return;
+  }
+
+  if (gameOverData.isGameOver) {
+    console.log('🏁 Game has ended!');
+    showModal('The game has ended!', 'Game Over', 'info');
+
+    // Reset start game button state
+    const startBtn = document.getElementById('start-game-btn');
+    startBtn.disabled = false;
+    startBtn.textContent = 'Start Game';
+    startBtn.classList.remove('loading', 'btn-disabled');
+
+    // Optionally reset some game state or show final scores
+    // You might want to automatically show the highscore modal here
+    setTimeout(() => {
+      highscoreModal.showModal();
+    }, 2000);
+  }
+}
+
 // Function to publish complete lobby update to MQTT
 function publishLobbyUpdate(responseData) {
   if (!mqttClient || !mqttClient.connected) {
@@ -195,14 +348,22 @@ function publishLobbyUpdate(responseData) {
 let players = [];
 let playerCounter = 0;
 
-// Highscore mock data
-const highscoreData = [
-  { rank: 1, name: "Alice", round: 15, totalTime: "2:34" },
+// Highscore data (now dynamic)
+let highscoreData = [
+  /*{ rank: 1, name: "Alice", round: 15, totalTime: "2:34" },
   { rank: 2, name: "Bob", round: 12, totalTime: "3:12" },
   { rank: 3, name: "Charlie", round: 10, totalTime: "2:58" },
   { rank: 4, name: "Diana", round: 9, totalTime: "4:22" },
-  { rank: 5, name: "Eve", round: 8, totalTime: "3:45" }
+  { rank: 5, name: "Eve", round: 8, totalTime: "3:45" }*/
 ];
+
+// Utility function to convert milliseconds to min:sec format
+function millisecondsToMinSec(milliseconds) {
+  const totalSeconds = Math.floor(milliseconds / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+}
 
 // DOM elements
 const loginForm = document.getElementById('login-form');
@@ -336,7 +497,7 @@ async function handleLoginSubmit(event) {
           controllerId: controllerId,
           userId: extractedUserId, // Use extracted user ID
           gameId: extractedGameId,
-          status: 'IN_GAME', // Player is already in game
+          status: 'NOT_READY', // Default status
           playerOrder: players.length + 1,
           isEliminated: false
         };
@@ -557,23 +718,109 @@ function populateHighscoreTable() {
 }
 
 // Handle start game
-function handleStartGame() {
+async function handleStartGame() {
   if (players.length === 0) {
     showModal('No players in lobby. Add players first!', 'Warning', 'warning');
     return;
   }
 
-  // Update player statuses to playing
-  players.forEach(player => {
-    player.status = 'playing';
-    player.round = 1;
+  // Check if all players are READY
+  const notReadyPlayers = players.filter(player => 
+    player.status.toUpperCase() !== 'READY' && player.status.toUpperCase() !== 'IN_GAME'
+  );
+
+  if (notReadyPlayers.length > 0) {
+    const notReadyNames = notReadyPlayers.map(p => p.name).join(', ');
+    showModal(
+      `Cannot start game. The following players are not ready: ${notReadyNames}. Please wait for all players to be ready.`, 
+      'Players Not Ready', 
+      'warning'
+    );
+    return;
+  }
+
+  if (!gameId) {
+    showModal('Game ID not available. Please try again.', 'Error', 'error');
+    return;
+  }
+
+  // Get the start game button to show loading state
+  const startBtn = document.getElementById('start-game-btn');
+  const originalBtnText = startBtn.textContent;
+
+  try {
+    // Show loading state
+    startBtn.disabled = true;
+    startBtn.textContent = 'Starting game...';
+    startBtn.classList.add('loading');
+
+    // Make API call to start the game
+    const result = await api.post(`/api/games/${gameId}/start`, {});
+
+    if (result.error) {
+      // Handle API error
+      showModal(result.error, 'Failed to Start Game', 'error');
+    } else {
+      // Success - update player statuses to playing locally
+      players.forEach(player => {
+        player.status = 'PLAYING';
+        player.round = 1;
+      });
+
+      updateLobbyTable();
+      showNotification('Game started successfully!', 'success');
+
+      // Publish MQTT message about game start
+      publishGameStarted();
+
+      // Disable the start button as game has begun
+      startBtn.disabled = true;
+      startBtn.textContent = 'Game in Progress';
+      startBtn.classList.add('btn-disabled');
+    }
+
+  } catch (error) {
+    // Handle unexpected errors
+    console.error('Start game error:', error);
+    showModal('An unexpected error occurred while starting the game. Please try again.', 'Error', 'error');
+  } finally {
+    // Reset button state only if there was an error
+    if (!startBtn.classList.contains('btn-disabled')) {
+      startBtn.disabled = false;
+      startBtn.textContent = originalBtnText;
+      startBtn.classList.remove('loading');
+    }
+  }
+}
+
+// Function to publish game started message to MQTT
+function publishGameStarted() {
+  if (!mqttClient || !mqttClient.connected) {
+    console.warn('⚠️ MQTT client not connected, cannot publish game started message');
+    return;
+  }
+
+  const message = JSON.stringify({
+    action: 'game_started',
+    gameId: gameId,
+    players: players.map(player => ({
+      playerId: player.userId,
+      username: player.name,
+      controllerId: player.controllerId,
+      status: player.status
+    })),
+    timestamp: new Date().toISOString()
   });
 
-  updateLobbyTable();
-  showNotification('Game started!', 'info');
+  const topic = `${mqttMessagePrefix}simon/game/started`;
 
-  // Simulate game progression
-  simulateGameProgress();
+  mqttClient.publish(topic, message, (error) => {
+    if (error) {
+      console.error('❌ Failed to publish game started message:', error);
+    } else {
+      console.log(`📤 Published game started message to topic: ${topic}`);
+    }
+  });
 }
 
 // Simulate game progression for demo purposes

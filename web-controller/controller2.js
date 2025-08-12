@@ -26,6 +26,24 @@ mqttClient.on('connect', () => {
         else console.log('✅ Subscribed to player status updates');
     });
 
+    // Subscribe to game started events
+    mqttClient.subscribe(mqttMessagePrefix + 'simon/game/started', err => {
+        if (err) console.error('❌ Subscribe Error for game started:', err);
+        else console.log('✅ Subscribed to game started events');
+    });
+
+    // Subscribe to color sequence events
+    mqttClient.subscribe(mqttMessagePrefix + 'simon/game/color/sequence', err => {
+        if (err) console.error('❌ Subscribe Error for color sequence:', err);
+        else console.log('✅ Subscribed to color sequence events');
+    });
+
+    // Subscribe to player elimination messages
+    mqttClient.subscribe(mqttMessagePrefix + 'simon/game/player/eliminated', err => {
+        if (err) console.error('❌ Subscribe Error for player elimination:', err);
+        else console.log('✅ Subscribed to player elimination messages');
+    });
+
     // Publish controller connection message when connected
     if (gameState.controllerId) {
         publishControllerConnection();
@@ -51,6 +69,21 @@ function handleMQTTMessage(topic, message) {
         // Handle player status updates
         if (topic.endsWith('/simon/game/player/status')) {
             updatePlayerStatusFromMQTT(data);
+        }
+
+        // Handle game started events
+        if (topic.endsWith('/simon/game/started') && data.action === 'game_started') {
+            handleGameStarted(data);
+        }
+
+        // Handle color sequence events
+        if (topic.endsWith('/simon/game/color/sequence')) {
+            handleColorSequence(data);
+        }
+
+        // Handle player elimination messages
+        if (topic.endsWith('/simon/game/player/eliminated')) {
+            handlePlayerElimination(data);
         }
     } catch (error) {
         console.error('❌ Error parsing MQTT message:', error, message.toString());
@@ -130,6 +163,283 @@ function updatePlayerStatusFromMQTT(statusData) {
     }
 }
 
+// Handle game started event
+function handleGameStarted(gameData) {
+    console.log('🎮 Game started!', gameData);
+    gameState.gameStarted = true;
+    gameState.gameId = gameData.gameId;
+
+    // Change button purposes - Green becomes game button, Red becomes game button
+    updateButtonsForGameMode();
+
+    // Update player statuses
+    if (gameData.players) {
+        gameData.players.forEach(playerData => {
+            const player = gameState.players.find(p => p.id === playerData.playerId);
+            if (player) {
+                player.status = 'playing';
+            }
+        });
+    }
+
+    updateDisplay();
+    console.log('✅ Controller switched to game mode');
+}
+
+// Handle color sequence event
+function handleColorSequence(sequenceData) {
+    console.log('🎨 Received color sequence:', sequenceData);
+
+    gameState.currentSequence = sequenceData.sequence;
+    gameState.nextPlayerId = sequenceData.nextPlayerId;
+    gameState.playerSequence = [];
+
+    // Check if it's this player's turn
+    gameState.isMyTurn = (gameState.nextPlayerId === gameState.playerId);
+
+    // Update round only if it's this player's turn
+    if (gameState.isMyTurn) {
+        gameState.currentRound = sequenceData.round;
+        console.log(`🎮 It's my turn! Round ${gameState.currentRound}`);
+
+        // Reset current move time for new turn
+        gameState.currentMoveTime = 0;
+
+        playSequenceAutomatically();
+    } else {
+        console.log('⏳ Waiting for other player\'s turn...');
+        disableGameButtons();
+    }
+
+    // Update player active states
+    gameState.players.forEach(player => {
+        player.isActive = (player.id === gameState.nextPlayerId);
+    });
+
+    updateDisplay();
+}
+
+// Play the sequence automatically for the current player
+function playSequenceAutomatically() {
+    gameState.isPlayingSequence = true;
+    disableGameButtons();
+
+    let sequenceIndex = 0;
+
+    function playNextColor() {
+        if (sequenceIndex >= gameState.currentSequence.length) {
+            // Sequence finished, start player turn
+            gameState.isPlayingSequence = false;
+            startPlayerTurn();
+            return;
+        }
+
+        const color = gameState.currentSequence[sequenceIndex];
+        highlightButton(color);
+        playButtonSound(color);
+
+        setTimeout(() => {
+            unhighlightButton(color);
+            sequenceIndex++;
+            setTimeout(playNextColor, 300); // Pause between colors
+        }, 600); // Color display duration
+    }
+
+    // Start playing sequence after a short delay
+    setTimeout(playNextColor, 500);
+}
+
+// Start player's turn with timers
+function startPlayerTurn() {
+    console.log('🕐 Starting player turn - timers activated');
+
+    // Current move time should already be 0 from handleColorSequence
+    // Start timer for current move and total time
+    gameState.moveTimer = setInterval(() => {
+        gameState.currentMoveTime += 100;
+        gameState.totalMoveTime += 100;
+        updateDisplay();
+    }, 100);
+
+    enableGameButtons();
+}
+
+// Update buttons for game mode
+function updateButtonsForGameMode() {
+    if (gameState.gameStarted) {
+        // Change button colors to indicate game mode
+        greenBtn.style.backgroundColor = '#4CAF50';
+        redBtn.style.backgroundColor = '#F44336';
+        yellowBtn.style.backgroundColor = '#FFEB3B';
+        blueBtn.style.backgroundColor = '#2196F3';
+
+        console.log('🎮 Buttons updated for game mode');
+    }
+}
+
+// Enable game buttons for player input
+function enableGameButtons() {
+    [greenBtn, redBtn, yellowBtn, blueBtn].forEach(btn => {
+        btn.disabled = false;
+        btn.style.opacity = '1';
+    });
+}
+
+// Disable game buttons
+function disableGameButtons() {
+    [greenBtn, redBtn, yellowBtn, blueBtn].forEach(btn => {
+        btn.disabled = true;
+        btn.style.opacity = '0.5';
+    });
+}
+
+// Highlight button during sequence playback
+function highlightButton(color) {
+    const button = getButtonByColor(color);
+    if (button) {
+        button.style.transform = 'scale(1.1)';
+        button.style.boxShadow = `0 0 30px ${getButtonColor(color)}`;
+        button.style.brightness = '150%';
+    }
+}
+
+// Remove highlight from button
+function unhighlightButton(color) {
+    const button = getButtonByColor(color);
+    if (button) {
+        button.style.transform = 'scale(1)';
+        button.style.boxShadow = '0 6px 20px rgba(0, 0, 0, 0.3)';
+        button.style.brightness = '100%';
+    }
+}
+
+// Get button element by color name
+function getButtonByColor(color) {
+    switch(color) {
+        case 'green': return greenBtn;
+        case 'red': return redBtn;
+        case 'yellow': return yellowBtn;
+        case 'blue': return blueBtn;
+        default: return null;
+    }
+}
+
+// Get button color by name
+function getButtonColor(color) {
+    switch(color) {
+        case 'green': return '#4CAF50';
+        case 'red': return '#F44336';
+        case 'yellow': return '#FFEB3B';
+        case 'blue': return '#2196F3';
+        default: return '#666';
+    }
+}
+
+// Check if player's move is correct
+function checkPlayerMove(color) {
+    gameState.playerSequence.push(color);
+    const expectedColor = gameState.currentSequence[gameState.playerSequence.length];
+
+    if (color !== expectedColor) {
+        // Wrong color - end turn
+        console.log(`❌ Wrong color! Expected: ${expectedColor}, Got: ${color}`);
+        endPlayerTurn(false);
+        return false;
+    }
+
+    // Check if sequence is complete
+    if (gameState.playerSequence.length >= gameState.currentSequence.length) {
+        console.log('✅ Sequence completed successfully!');
+        endPlayerTurn(true);
+        return true;
+    }
+
+    // Continue with next color
+    console.log(`✅ Correct! ${gameState.playerSequence.length}/${gameState.currentSequence.length}`);
+    return true;
+}
+
+// End player's turn
+function endPlayerTurn(success) {
+    // Stop timers
+    if (gameState.moveTimer) {
+        clearInterval(gameState.moveTimer);
+        gameState.moveTimer = null;
+    }
+
+    // Disable buttons
+    disableGameButtons();
+    gameState.isMyTurn = false;
+
+    console.log(`🏁 Player turn ended. Success: ${success}`);
+    console.log(`⏱️ Current move time: ${formatTime(gameState.currentMoveTime)}`);
+    console.log(`⏱️ Total move time: ${formatTime(gameState.totalMoveTime)}`);
+
+    // Update display one final time
+    updateDisplay();
+
+    // Publish turn request message
+    publishTurnRequest(success);
+}
+
+// Publish turn request message after player turn completion
+function publishTurnRequest(success) {
+    if (!mqttClient || !mqttClient.connected) {
+        console.warn('⚠️ MQTT client not connected, cannot publish turn request');
+        return;
+    }
+
+    if (!gameState.playerId || !gameState.gameId) {
+        console.warn('⚠️ Missing player or game ID, cannot publish turn request');
+        return;
+    }
+
+    const turnRequestMessage = {
+        gameId: gameState.gameId,
+        playerId: gameState.playerId,
+        generatedSequence: gameState.currentSequence || [],
+        playedSequence: gameState.playerSequence || [],
+        moveTime: gameState.currentMoveTime
+    };
+
+    const topic = `${mqttMessagePrefix}simon/game/turn/request`;
+
+    mqttClient.publish(topic, JSON.stringify(turnRequestMessage), (error) => {
+        if (error) {
+            console.error('❌ Failed to publish turn request:', error);
+        } else {
+            console.log(`📤 Published turn request for player ${gameState.playerId}`);
+            console.log(`🎯 Generated sequence: [${turnRequestMessage.generatedSequence.join(', ')}]`);
+            console.log(`🎮 Played sequence: [${turnRequestMessage.playedSequence.join(', ')}]`);
+            console.log(`⏱️ Move time: ${turnRequestMessage.moveTime}ms`);
+        }
+    });
+}
+
+// Handle player elimination message
+function handlePlayerElimination(eliminationData) {
+    console.log('💀 Received player elimination message:', eliminationData);
+
+    if (!eliminationData.gameId || !eliminationData.playerId || eliminationData.isPlayerEliminated === undefined) {
+        console.error('❌ Invalid player elimination data received:', eliminationData);
+        return;
+    }
+
+    // Find and update the player in local state
+    const player = gameState.players.find(p => p.id === eliminationData.playerId);
+    if (player) {
+        player.isEliminated = eliminationData.isPlayerEliminated;
+        if (eliminationData.isPlayerEliminated) {
+            player.status = 'eliminated';
+        }
+
+        console.log(`💀 Player ${player.name} elimination status updated: ${eliminationData.isPlayerEliminated}`);
+        updatePlayerList(); // Refresh the player display
+    } else {
+        console.warn(`⚠️ Player ${eliminationData.playerId} not found in local player list for elimination`);
+    }
+}
+
 // Publish player status update request to MQTT
 function updatePlayerStatus(status) {
     // Check if we have the necessary information and a valid player match
@@ -196,7 +506,15 @@ let gameState = {
     currentMoveTime: 0, // in milliseconds
     totalMoveTime: 0,   // in milliseconds
     isReady: false,
-    players: [] // Start with empty player list, will be populated via MQTT
+    players: [], // Start with empty player list, will be populated via MQTT
+    // Game logic state
+    gameStarted: false,
+    currentSequence: [],
+    playerSequence: [],
+    isMyTurn: false,
+    isPlayingSequence: false,
+    moveTimer: null,
+    nextPlayerId: null
 };
 
 
@@ -221,16 +539,27 @@ const buttonSounds = {
     'ready': 523.25,     // C5 - Green button
     'not-ready': 293.66, // D4 - Red button  
     'yellow': 659.25,    // E5 - Yellow button
-    'blue': 415.30       // G#4 - Blue button
+    'blue': 415.30,      // G#4 - Blue button
+    // Game color sounds for sequence playback
+    'green': 523.25,     // C5 - Green game color
+    'red': 293.66        // D4 - Red game color
 };
 
 // Initialize controller
 document.addEventListener('DOMContentLoaded', function() {
     initializeController();
     setupEventListeners();
+    initializeGameStatus();
     updateDisplay();
-    startGameSimulation();
 });
+
+// Initialize game status to zero
+function initializeGameStatus() {
+    gameState.currentRound = 0;
+    gameState.currentMoveTime = 0;
+    gameState.totalMoveTime = 0;
+    console.log('🎮 Game status initialized to zero');
+}
 
 // Generate random alphanumeric ID
 function generateControllerId() {
@@ -306,8 +635,14 @@ function initializeController() {
 
 // Setup event listeners
 function setupEventListeners() {
-    greenBtn.addEventListener('click', () => handleButtonClick('ready'));
-    redBtn.addEventListener('click', () => handleButtonClick('not-ready'));
+    greenBtn.addEventListener('click', () => {
+        const action = gameState.gameStarted ? 'green' : 'ready';
+        handleButtonClick(action);
+    });
+    redBtn.addEventListener('click', () => {
+        const action = gameState.gameStarted ? 'red' : 'not-ready';
+        handleButtonClick(action);
+    });
     yellowBtn.addEventListener('click', () => handleButtonClick('yellow'));
     blueBtn.addEventListener('click', () => handleButtonClick('blue'));
 }
@@ -319,37 +654,51 @@ function handleButtonClick(action) {
     // Play sound for button press
     playButtonSound(action);
 
-    switch(action) {
-        case 'ready':
-            gameState.isReady = true;
-            console.log('Player status set to READY');
-            showButtonFeedback(greenBtn, '#4CAF50');
-            // Publish MQTT message to update status only if player is associated
-            if (gameState.playerId && gameState.gameId) {
-                updatePlayerStatus('READY');
+    // Check if game has started - different behavior for game mode
+    if (gameState.gameStarted) {
+        // Game mode - handle color inputs
+        if (['green', 'red', 'yellow', 'blue'].includes(action)) {
+            if (gameState.isMyTurn && !gameState.isPlayingSequence) {
+                showButtonFeedback(getButtonByColor(action), getButtonColor(action));
+                checkPlayerMove(action);
             } else {
-                console.log('🚫 Button click ignored - controller not associated with any player in the lobby');
+                console.log('🚫 Not your turn or sequence still playing');
             }
-            break;
-        case 'not-ready':
-            gameState.isReady = false;
-            console.log('Player status set to NOT READY');
-            showButtonFeedback(redBtn, '#F44336');
-            // Publish MQTT message to update status only if player is associated
-            if (gameState.playerId && gameState.gameId) {
-                updatePlayerStatus('NOT_READY');
-            } else {
-                console.log('🚫 Button click ignored - controller not associated with any player in the lobby');
-            }
-            break;
-        case 'yellow':
-            console.log('Yellow game action triggered');
-            showButtonFeedback(yellowBtn, '#FFEB3B');
-            break;
-        case 'blue':
-            console.log('Blue game action triggered');
-            showButtonFeedback(blueBtn, '#2196F3');
-            break;
+        }
+    } else {
+        // Lobby mode - handle ready/not ready
+        switch(action) {
+            case 'ready':
+                gameState.isReady = true;
+                console.log('Player status set to READY');
+                showButtonFeedback(greenBtn, '#4CAF50');
+                // Publish MQTT message to update status only if player is associated
+                if (gameState.playerId && gameState.gameId) {
+                    updatePlayerStatus('READY');
+                } else {
+                    console.log('🚫 Button click ignored - controller not associated with any player in the lobby');
+                }
+                break;
+            case 'not-ready':
+                gameState.isReady = false;
+                console.log('Player status set to NOT READY');
+                showButtonFeedback(redBtn, '#F44336');
+                // Publish MQTT message to update status only if player is associated
+                if (gameState.playerId && gameState.gameId) {
+                    updatePlayerStatus('NOT_READY');
+                } else {
+                    console.log('🚫 Button click ignored - controller not associated with any player in the lobby');
+                }
+                break;
+            case 'yellow':
+                console.log('Yellow button clicked (lobby mode)');
+                showButtonFeedback(yellowBtn, '#FFEB3B');
+                break;
+            case 'blue':
+                console.log('Blue button clicked (lobby mode)');
+                showButtonFeedback(blueBtn, '#2196F3');
+                break;
+        }
     }
 
     updateDisplay();
@@ -410,62 +759,6 @@ function formatTime(milliseconds) {
     return `${minutes}:${seconds.toString().padStart(2, '0')}:${ms.toString().padStart(2, '0')}`;
 }
 
-// Simulate game progression for demonstration
-function startGameSimulation() {
-    let simulationInterval = setInterval(() => {
-        // Update current move time (increment by 100ms each time)
-        gameState.currentMoveTime += 100;
-        gameState.totalMoveTime += 100;
-
-        // Simulate round progression every 15 seconds (15000ms)
-        if (gameState.currentMoveTime >= 15000) {
-            gameState.currentRound++;
-            gameState.currentMoveTime = 0;
-
-            // Rotate active player
-            const currentActiveIndex = gameState.players.findIndex(p => p.isActive);
-            if (currentActiveIndex !== -1) {
-                gameState.players[currentActiveIndex].isActive = false;
-            }
-
-            // Find next non-eliminated player
-            const availablePlayers = gameState.players.filter(p => !p.isEliminated);
-            if (availablePlayers.length > 0) {
-                const nextActiveIndex = gameState.players.findIndex(
-                    p => p.id === availablePlayers[(gameState.currentRound - 1) % availablePlayers.length].id
-                );
-                if (nextActiveIndex !== -1) {
-                    gameState.players[nextActiveIndex].isActive = true;
-                }
-            }
-
-            console.log(`Round ${gameState.currentRound} started`);
-        }
-
-        // Randomly eliminate a player (very low chance)
-        if (Math.random() < 0.001) {
-            const activePlayers = gameState.players.filter(p => !p.isEliminated);
-            if (activePlayers.length > 2) {
-                const randomIndex = Math.floor(Math.random() * activePlayers.length);
-                const playerToEliminate = activePlayers[randomIndex];
-                const playerIndex = gameState.players.findIndex(p => p.id === playerToEliminate.id);
-                if (playerIndex !== -1) {
-                    gameState.players[playerIndex].isEliminated = true;
-                    gameState.players[playerIndex].isActive = false;
-                    console.log(`${playerToEliminate.name} has been eliminated!`);
-                }
-            }
-        }
-
-        updateDisplay();
-
-        // Stop simulation after 10 rounds
-        if (gameState.currentRound >= 10) {
-            clearInterval(simulationInterval);
-            console.log('Game simulation ended');
-        }
-    }, 100); // Update every 100ms for smooth millisecond display
-}
 
 // Keyboard shortcuts for accessibility
 document.addEventListener('keydown', function(event) {

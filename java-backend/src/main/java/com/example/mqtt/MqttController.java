@@ -3,8 +3,10 @@ package com.example.mqtt;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import com.example.game.GameService;
 import com.example.gamePlayer.GamePlayerService;
 import com.example.gamePlayer.GamePlayerStatus;
+import com.example.gameTurn.GameTurnRequest;
 import io.vertx.core.json.JsonObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,6 +22,7 @@ public class MqttController {
     private final MqttService mqttService;
     private final MqttClient mqttClient;
     private final GamePlayerService gamePlayerService;
+    private final GameService gameService;
 
     private final EventBus eventBus;
 
@@ -29,6 +32,7 @@ public class MqttController {
         this.mqttClient = mqttClient;
         this.mqttService = new MqttService(mqttClient);
         this.gamePlayerService = new GamePlayerService();
+        this.gameService = new GameService();
         this.eventBus = vertx.eventBus();
     }
 
@@ -96,7 +100,8 @@ public class MqttController {
 
         mqttClient.subscribe(Map.of(
                 mqttMessagePrefix + "demo/hello_world", 0,
-                mqttMessagePrefix + "simon/game/player/status/request", 0
+                mqttMessagePrefix + "simon/game/player/status/request", 0,
+                mqttMessagePrefix+ "simon/game/turn/request", 0
         ));
 
         mqttClient.publishHandler(message -> {
@@ -108,9 +113,15 @@ public class MqttController {
 
             if (topic.equals(mqttMessagePrefix + "demo/hello_world")) {
                 this.eventBus.publish("mqtt.demo.message", payload.toString());
+
             } else if (topic.equals(mqttMessagePrefix + "simon/game/player/status/request")) {
                 logger.info("Player status update request received: {}", payload.toString());
                 handlePlayerStatusUpdateRequest(payload.toString());
+
+            } else if (topic.equals(mqttMessagePrefix+ "simon/game/turn/request")) {
+                logger.info("Turn request received: {}", payload.toString());
+                handleTurnRequest(payload.toString());
+
             } else {
                 logger.info("Handler for topic: {} not implemented", topic);
             }
@@ -121,6 +132,79 @@ public class MqttController {
                 logger.info("Successfully subscribed to MQTT topics, packetId: {}", subAck.messageId());
         });
 
+    }
+
+    private void handleTurnRequest(String payloadString) {
+        try {
+            JsonObject requestData = new JsonObject(payloadString);
+
+            String gameId = requestData.getString("gameId");
+            String playerId = requestData.getString("playerId");
+            String[] generatedSequence = requestData.getJsonArray("generatedSequence").stream()
+                .map(Object::toString).toArray(String[]::new);
+            String[] playedSequence = requestData.getJsonArray("playedSequence").stream()
+                .map(Object::toString).toArray(String[]::new);
+            int moveTime = requestData.getInteger("moveTime");
+
+            if (gameId == null || playerId == null || generatedSequence.length < 2 || playedSequence.length < 1 || moveTime < 0) {
+                logger.error("Invalid turn request - missing required fields: {}", requestData.encodePrettily());
+                return;
+            }
+
+            GameTurnRequest turnRequest = GameTurnRequest.builder()
+                .playerId(playerId)
+                .generatedSequence(generatedSequence)
+                .playedSequence(playedSequence)
+                .moveTime(moveTime)
+                .build();
+
+            this.gameService.handleGameTurn(gameId, turnRequest, res -> {
+                if (res.succeeded()) {
+                    JsonObject response = res.result();
+                    JsonObject nextColorSequence = response.getJsonObject("nextColorSequence");
+                    JsonObject scores = new JsonObject();
+                    scores.put("scores", response.getJsonArray("scores"));
+                    boolean isPlayerEliminated = response.getBoolean("isPlayerEliminated");
+                    boolean isGameOver = response.getBoolean("isGameOver");
+
+                    // publish updated scores to the event bus
+                    scores.put("gameId", gameId);
+                    eventBus.publish("game.scores.updated", scores);
+                    logger.info("Event published: game.scores.updated with data: {}", scores.encodePrettily());
+
+                    // publish player elimination status to the event bus
+                    if (isPlayerEliminated) {
+                        JsonObject eliminationData = new JsonObject()
+                                .put("gameId", gameId)
+                                .put("playerId", turnRequest.getPlayerId())
+                                .put("isPlayerEliminated", true);
+                        eventBus.publish("game.player.eliminated", eliminationData);
+                        logger.info("Event published: game.player.eliminated with data: {}", eliminationData.encodePrettily());
+                    }
+
+                    if (!isGameOver) {
+                        // publish the next color sequence to the event bus
+                        nextColorSequence.put("gameId", gameId);
+                        eventBus.publish("game.color.sequence", nextColorSequence);
+                        logger.info("Event published: game.color.sequence with data: {}", nextColorSequence.encodePrettily());
+
+                    } else {
+                        // If the game is over, publish a game over event
+                        JsonObject gameOverData = new JsonObject()
+                                .put("gameId", gameId)
+                                .put("isGameOver", true);
+                        eventBus.publish("game.over", gameOverData);
+                        logger.info("Event published: game.over with data: {}", gameOverData.encodePrettily());
+                    }
+
+                } else {
+                    logger.error("Error processing game turn: {}", res.cause().getMessage());
+                }
+            });
+
+        } catch (Exception e) {
+            logger.error("Error processing turn request: {}", e.getMessage(), e);
+        }
     }
 
     private void handlePlayerStatusUpdateRequest(String payloadString) {

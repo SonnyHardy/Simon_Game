@@ -84,7 +84,7 @@ public class GamePlayerRepository {
                 
                 if (existingCount > 0) {
                     // Joueur déjà dans le jeu
-                    String errorMsg = username + "with ID: " + userId  + " is already in game: " + gameId;
+                    String errorMsg = username + " with ID: " + userId  + " is already in game: " + gameId;
                     log.warn("Attempted duplicate join: {}", errorMsg);
                     resultHandler.handle(Future.failedFuture(new IllegalArgumentException(errorMsg)));
                     return;
@@ -128,7 +128,7 @@ public class GamePlayerRepository {
                                             String errorMessage = insertAr.cause().getMessage();
                                             
                                             if (errorMessage.contains("Duplicate entry") || errorMessage.contains("PRIMARY")) {
-                                                String duplicateMsg = username + "with ID: " + userId  + " is already in game: " + gameId;
+                                                String duplicateMsg = username + " with ID: " + userId  + " is already in game: " + gameId;
                                                 log.warn("Database constraint violation - duplicate join attempt: {}", duplicateMsg);
                                                 resultHandler.handle(Future.failedFuture(new IllegalArgumentException(duplicateMsg)));
                                             } else {
