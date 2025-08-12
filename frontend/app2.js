@@ -357,12 +357,13 @@ let highscoreData = [
   { rank: 5, name: "Eve", round: 8, totalTime: "3:45" }*/
 ];
 
-// Utility function to convert milliseconds to min:sec format
+// Utility function to convert milliseconds to min:sec:ms format
 function millisecondsToMinSec(milliseconds) {
   const totalSeconds = Math.floor(milliseconds / 1000);
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
-  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  const ms = Math.floor((milliseconds % 1000) / 10); // Show centiseconds (00-99)
+  return `${minutes}:${seconds.toString().padStart(2, '0')}:${ms.toString().padStart(2, '0')}`;
 }
 
 // DOM elements

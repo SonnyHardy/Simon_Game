@@ -337,8 +337,10 @@ function getButtonColor(color) {
 
 // Check if player's move is correct
 function checkPlayerMove(color) {
-    gameState.playerSequence.push(color);
     const expectedColor = gameState.currentSequence[gameState.playerSequence.length];
+
+    // Always add the clicked color to track what player actually played
+    gameState.playerSequence.push(color);
 
     if (color !== expectedColor) {
         // Wrong color - end turn
